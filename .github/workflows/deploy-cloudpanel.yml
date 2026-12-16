@@ -1,0 +1,73 @@
+name: deploy-cloudpanel
+
+on:
+  workflow_run:
+    workflows:
+      - tests
+    branches:
+      - main
+    types:
+      - completed
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudpanel-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy main to CloudPanel
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    env:
+      CLOUDPANEL_HOST: ${{ secrets.CLOUDPANEL_HOST }}
+      CLOUDPANEL_PORT: ${{ secrets.CLOUDPANEL_PORT || '22' }}
+      CLOUDPANEL_USER: ${{ secrets.CLOUDPANEL_USER }}
+      CLOUDPANEL_SSH_KEY: ${{ secrets.CLOUDPANEL_SSH_KEY }}
+      CLOUDPANEL_KNOWN_HOSTS: ${{ secrets.CLOUDPANEL_KNOWN_HOSTS }}
+
+    steps:
+      - name: Configure SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$CLOUDPANEL_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$CLOUDPANEL_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Deploy tested commit
+        env:
+          CLOUDPANEL_DEPLOY_PATH: ${{ secrets.CLOUDPANEL_DEPLOY_PATH }}
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          ssh \
+            -i ~/.ssh/id_ed25519 \
+            -p "$CLOUDPANEL_PORT" \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            "$CLOUDPANEL_USER@$CLOUDPANEL_HOST" \
+            "bash -s -- $(printf '%q' "$CLOUDPANEL_DEPLOY_PATH") '$DEPLOY_SHA'" <<'REMOTE'
+          set -euo pipefail
+
+          DEPLOY_PATH="$1"
+          DEPLOY_SHA="$2"
+
+          cd "$DEPLOY_PATH"
+          git fetch origin main
+
+          if [ "$(git rev-parse origin/main)" != "$DEPLOY_SHA" ]; then
+            printf 'Main advanced after CI; refusing to deploy an untested commit.\n' >&2
+            exit 1
+          fi
+
+          git checkout main
+          git merge --ff-only "$DEPLOY_SHA"
+          composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+          npm ci
+          npm run build
+          php artisan migrate --force
+          php artisan optimize
+          php artisan queue:restart
+          REMOTE
