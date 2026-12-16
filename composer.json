@@ -1,8 +1,8 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/livewire-starter-kit",
+    "name": "guitanjo/whipp-to-bring",
     "type": "project",
-    "description": "The official Laravel starter kit for Livewire.",
+    "description": "A passwordless Telegram-to-Bring! shopping list bridge.",
     "keywords": [
         "laravel",
         "framework"

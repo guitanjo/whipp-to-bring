@@ -1,0 +1,243 @@
+<?php
+
+use App\Jobs\ImportWhippToBringJob;
+use App\Models\BringAccount;
+use App\Models\TelegramBot;
+use App\Models\User;
+use App\Services\BringService;
+use App\Services\ShoppingListParserService;
+use App\Services\TelegramBotService;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
+
+test('ignores a Telegram webhook without its bot-specific secret', function () {
+    Queue::fake();
+    $user = User::factory()->create();
+    $bot = TelegramBot::factory()->for($user)->create(['webhook_secret' => 'allowed-secret']);
+
+    $response = $this->postJson(route('webhooks.telegram.bring', ['bot_id' => $bot->id]), [
+        'message' => ['chat' => ['id' => 67890], 'text' => 'Milch'],
+    ], [
+        'X-Telegram-Bot-Api-Secret-Token' => 'wrong-secret',
+    ]);
+
+    $response->assertNoContent();
+    Queue::assertNothingPushed();
+});
+
+test('dispatches a message to the job for the matching Telegram bot', function () {
+    Queue::fake();
+    $user = User::factory()->create();
+    $bot = TelegramBot::factory()->for($user)->create(['webhook_secret' => 'allowed-secret']);
+    $message = [
+        'chat' => ['id' => 12345],
+        'text' => 'Milch',
+    ];
+
+    $response = $this->postJson(route('webhooks.telegram.bring', ['bot_id' => $bot->id]), ['message' => $message], [
+        'X-Telegram-Bot-Api-Secret-Token' => 'allowed-secret',
+    ]);
+
+    $response->assertNoContent();
+    Queue::assertPushed(ImportWhippToBringJob::class, fn (ImportWhippToBringJob $job): bool => $job->message === $message
+        && $job->telegramBotId === $bot->id);
+});
+
+test('imports parsed text items and replies to the Telegram chat', function () {
+    Http::preventStrayRequests();
+    Http::fake([
+        'api.getbring.com/rest/v2/bringauth' => Http::response([
+            'access_token' => 'bring-token',
+            'bringListUUID' => 'list-uuid',
+        ]),
+        'api.getbring.com/rest/v2/bringlists/*' => Http::response([]),
+        'api.telegram.org/bot123456:bot-token/sendMessage' => Http::response(['ok' => true]),
+    ]);
+    $user = User::factory()->create();
+    $account = BringAccount::factory()->for($user)->create([
+        'email' => 'bring@example.com',
+        'password' => 'bring-password',
+        'list_uuid' => null,
+    ]);
+    $bot = TelegramBot::factory()->for($user)->create([
+        'token' => '123456:bot-token',
+        'chat_id' => '12345',
+    ]);
+    Cache::forget('bring_auth_data_'.$account->id);
+    $message = [
+        'chat' => ['id' => 12345],
+        'text' => "500g Hackfleisch\n2x Milch",
+    ];
+
+    (new ImportWhippToBringJob($message, $bot->id))->handle(
+        app(ShoppingListParserService::class),
+        app(BringService::class),
+        app(TelegramBotService::class),
+    );
+
+    Http::assertSent(function (Request $request): bool {
+        if ($request->method() !== 'PUT' || ! str_ends_with($request->url(), '/bringlists/list-uuid')) {
+            return false;
+        }
+
+        $changes = $request->data()['changes'] ?? [];
+
+        return count($changes) === 2
+            && $changes[0]['itemId'] === 'Hackfleisch'
+            && $changes[0]['spec'] === '500g'
+            && Str::isUuid($changes[0]['uuid'])
+            && $changes[0]['operation'] === 'TO_PURCHASE'
+            && $changes[1]['itemId'] === 'Milch'
+            && $changes[1]['spec'] === '2x'
+            && Str::isUuid($changes[1]['uuid'])
+            && $changes[1]['operation'] === 'TO_PURCHASE';
+    });
+    Http::assertSent(fn (Request $request): bool => $request->url() === 'https://api.telegram.org/bot123456:bot-token/sendMessage'
+        && $request->data()['chat_id'] === 12345
+        && str_contains($request->data()['text'], '2 Artikel zu Bring! hinzugefügt')
+        && str_contains($request->data()['text'], '500g Hackfleisch'));
+});
+
+test('refreshes Bring authentication once after an unauthorized batch response', function () {
+    Http::preventStrayRequests();
+    $authRequests = 0;
+    $batchRequests = 0;
+    Http::fake([
+        'api.getbring.com/rest/v2/bringauth' => function (Request $request) use (&$authRequests) {
+            $authRequests++;
+
+            return Http::response([
+                'access_token' => 'bring-token-'.$authRequests,
+                'bringListUUID' => 'list-uuid',
+            ]);
+        },
+        'api.getbring.com/rest/v2/bringlists/*' => function (Request $request) use (&$batchRequests) {
+            $batchRequests++;
+
+            return Http::response([], $batchRequests === 1 ? 401 : 200);
+        },
+    ]);
+    $user = User::factory()->create();
+    $account = BringAccount::factory()->for($user)->create([
+        'email' => 'bring@example.com',
+        'password' => 'bring-password',
+    ]);
+    Cache::forget('bring_auth_data_'.$account->id);
+
+    app(BringService::class)->addBatch([
+        ['item' => 'Milch', 'spec' => '2x'],
+    ], $account);
+
+    expect($authRequests)->toBe(2)->and($batchRequests)->toBe(2);
+});
+
+test('notifies the linked Telegram chat when no shopping list items are recognized', function () {
+    Http::preventStrayRequests();
+    Http::fake([
+        'api.telegram.org/bot123456:bot-token/sendMessage' => Http::response(['ok' => true]),
+    ]);
+    $user = User::factory()->create();
+    $bot = TelegramBot::factory()->for($user)->create([
+        'token' => '123456:bot-token',
+        'chat_id' => '12345',
+    ]);
+
+    (new ImportWhippToBringJob([
+        'chat' => ['id' => 12345],
+        'text' => 'Einkaufsliste',
+    ], $bot->id))->handle(
+        app(ShoppingListParserService::class),
+        app(BringService::class),
+        app(TelegramBotService::class),
+    );
+
+    Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/sendMessage')
+        && str_contains($request->data()['text'], 'Keine Einkaufsartikel erkannt'));
+});
+
+test('imports items extracted from a Telegram photo', function () {
+    Http::preventStrayRequests();
+    Http::fake([
+        'api.telegram.org/bot123456:bot-token/getFile*' => Http::response([
+            'ok' => true,
+            'result' => ['file_path' => 'photos/list.jpg'],
+        ]),
+        'api.telegram.org/file/bot123456:bot-token/photos/list.jpg' => Http::response('image-bytes', 200, ['Content-Type' => 'image/jpeg']),
+        'generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent*' => Http::response([
+            'candidates' => [[
+                'content' => [
+                    'parts' => [['text' => '[{"item":"Tomaten","spec":"500 g"}]']],
+                ],
+            ]],
+        ]),
+        'api.getbring.com/rest/v2/bringauth' => Http::response([
+            'access_token' => 'bring-token',
+            'bringListUUID' => 'list-uuid',
+        ]),
+        'api.getbring.com/rest/v2/bringlists/*' => Http::response([]),
+        'api.telegram.org/bot123456:bot-token/sendMessage' => Http::response(['ok' => true]),
+    ]);
+    config([
+        'services.gemini.api_key' => 'gemini-key',
+    ]);
+    $user = User::factory()->create();
+    BringAccount::factory()->for($user)->create([
+        'email' => 'bring@example.com',
+        'password' => 'bring-password',
+        'list_uuid' => null,
+    ]);
+    $bot = TelegramBot::factory()->for($user)->create([
+        'token' => '123456:bot-token',
+        'chat_id' => '12345',
+    ]);
+
+    (new ImportWhippToBringJob([
+        'chat' => ['id' => 12345],
+        'photo' => [
+            ['file_id' => 'small-photo'],
+            ['file_id' => 'large-photo'],
+        ],
+    ], $bot->id))->handle(
+        app(ShoppingListParserService::class),
+        app(BringService::class),
+        app(TelegramBotService::class),
+    );
+
+    Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/getFile')
+        && $request->url() === 'https://api.telegram.org/bot123456:bot-token/getFile?file_id=large-photo');
+    Http::assertSent(fn (Request $request): bool => str_contains($request->url(), 'generateContent')
+        && $request->data()['generationConfig']['responseMimeType'] === 'application/json'
+        && $request->data()['contents'][0]['parts'][0]['inlineData']['mimeType'] === 'image/jpeg');
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT'
+        && $request->data()['changes'][0]['itemId'] === 'Tomaten'
+        && $request->data()['changes'][0]['spec'] === '500 g');
+});
+
+test('parses list quantities, removes headers, and combines matching items', function () {
+    $items = app(ShoppingListParserService::class)->parseFromText(<<<'TEXT'
+    Einkaufsliste
+    - 500g Hackfleisch
+    * 2x Milch
+    • 1,5 l Wasser
+    [ ] Äpfel (1 kg)
+    3 Bananen
+    Brot
+    500g Hackfleisch
+    1 kg Reis
+    500 g Reis
+    TEXT);
+
+    expect($items)->toBe([
+        ['item' => 'Hackfleisch', 'spec' => '1000g'],
+        ['item' => 'Milch', 'spec' => '2x'],
+        ['item' => 'Wasser', 'spec' => '1,5 l'],
+        ['item' => 'Äpfel', 'spec' => '1 kg'],
+        ['item' => 'Bananen', 'spec' => '3'],
+        ['item' => 'Brot', 'spec' => ''],
+        ['item' => 'Reis', 'spec' => '1 kg'],
+        ['item' => 'Reis', 'spec' => '500 g'],
+    ]);
+});

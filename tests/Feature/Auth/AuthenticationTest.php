@@ -1,58 +1,49 @@
 <?php
 
+use App\Mail\LoginOtpMail;
 use App\Models\User;
-use Laravel\Fortify\Features;
+use Illuminate\Support\Facades\Mail;
 
 test('login screen can be rendered', function () {
     $response = $this->get(route('login'));
 
-    $response->assertOk();
+    $response->assertOk()->assertDontSee('Password')->assertSee('one-time sign-in code');
 });
 
-test('users can authenticate using the login screen', function () {
+test('existing users can authenticate using an emailed one-time code', function () {
+    Mail::fake();
+    $user = User::factory()->create(['email' => 'existing@example.com']);
+
+    $this->post(route('login.store'), ['email' => $user->email])
+        ->assertRedirect(route('login.verify', ['email' => $user->email]));
+
+    $code = null;
+    Mail::assertSent(LoginOtpMail::class, function (LoginOtpMail $mail) use (&$code, $user): bool {
+        $code = $mail->code;
+
+        return $mail->hasTo($user->email);
+    });
+
+    $response = $this->post(route('login.verify.store'), [
+        'email' => $user->email,
+        'code' => $code,
+    ]);
+
+    $response->assertRedirect(route('dashboard', absolute: false));
+
+    $this->assertAuthenticatedAs($user);
+});
+
+test('users cannot authenticate without a valid one-time code', function () {
     $user = User::factory()->create();
 
-    $response = $this->post(route('login.store'), [
+    $response = $this->post(route('login.verify.store'), [
         'email' => $user->email,
-        'password' => 'password',
+        'code' => '000000',
     ]);
 
-    $response
-        ->assertSessionHasNoErrors()
-        ->assertRedirect(route('dashboard', absolute: false));
+    $response->assertSessionHasErrors('code');
 
-    $this->assertAuthenticated();
-});
-
-test('users can not authenticate with invalid password', function () {
-    $user = User::factory()->create();
-
-    $response = $this->post(route('login.store'), [
-        'email' => $user->email,
-        'password' => 'wrong-password',
-    ]);
-
-    $response->assertSessionHasErrorsIn('email');
-
-    $this->assertGuest();
-});
-
-test('users with two factor enabled are redirected to two factor challenge', function () {
-    $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
-
-    Features::twoFactorAuthentication([
-        'confirm' => true,
-        'confirmPassword' => true,
-    ]);
-
-    $user = User::factory()->withTwoFactor()->create();
-
-    $response = $this->post(route('login.store'), [
-        'email' => $user->email,
-        'password' => 'password',
-    ]);
-
-    $response->assertRedirect(route('two-factor.login'));
     $this->assertGuest();
 });
 

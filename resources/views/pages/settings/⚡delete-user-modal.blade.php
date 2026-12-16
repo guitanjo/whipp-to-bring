@@ -1,14 +1,12 @@
 <?php
 
-use App\Concerns\PasswordValidationRules;
 use App\Livewire\Actions\Logout;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
 
 new class extends Component {
-    use PasswordValidationRules;
-
-    public string $password = '';
+    public string $emailConfirmation = '';
 
     /**
      * Delete the currently authenticated user.
@@ -16,7 +14,7 @@ new class extends Component {
     public function deleteUser(Logout $logout): void
     {
         $this->validate([
-            'password' => $this->currentPasswordRules(),
+            'emailConfirmation' => ['required', 'email', Rule::in([Auth::user()->email])],
         ]);
 
         tap(Auth::user(), $logout(...))->delete();
@@ -31,11 +29,11 @@ new class extends Component {
             <flux:heading size="lg">{{ __('Are you sure you want to delete your account?') }}</flux:heading>
 
             <flux:subheading>
-                {{ __('Once your account is deleted, all of its resources and data will be permanently deleted. Please enter your password to confirm you would like to permanently delete your account.') }}
+                {{ __('Once your account is deleted, all of its resources and data will be permanently deleted. Enter your account email to confirm this action.') }}
             </flux:subheading>
         </div>
 
-        <flux:input wire:model="password" :label="__('Password')" type="password" viewable />
+        <flux:input wire:model="emailConfirmation" :label="__('Account email')" type="email" autocomplete="email" />
 
         <div class="flex justify-end space-x-2 rtl:space-x-reverse">
             <flux:modal.close>
