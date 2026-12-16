@@ -23,11 +23,11 @@ jobs:
     environment: production
     runs-on: ubuntu-latest
     env:
-      CLOUDPANEL_HOST: ${{ secrets.CLOUDPANEL_HOST }}
-      CLOUDPANEL_PORT: ${{ secrets.CLOUDPANEL_PORT || '22' }}
-      CLOUDPANEL_USER: ${{ secrets.CLOUDPANEL_USER }}
-      CLOUDPANEL_SSH_KEY: ${{ secrets.CLOUDPANEL_SSH_KEY }}
-      CLOUDPANEL_KNOWN_HOSTS: ${{ secrets.CLOUDPANEL_KNOWN_HOSTS }}
+      CLOUDPANEL_HOST: ${{ secrets.SSH_HOST }}
+      CLOUDPANEL_PORT: ${{ secrets.SSH_PORT || '22' }}
+      CLOUDPANEL_USER: ${{ secrets.SSH_USER }}
+      CLOUDPANEL_SSH_KEY: ${{ secrets.SSH_KEY }}
+      CLOUDPANEL_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
 
     steps:
       - name: Configure SSH
@@ -40,7 +40,7 @@ jobs:
 
       - name: Deploy tested commit
         env:
-          CLOUDPANEL_DEPLOY_PATH: ${{ secrets.CLOUDPANEL_DEPLOY_PATH }}
+          CLOUDPANEL_DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
           DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           ssh \
