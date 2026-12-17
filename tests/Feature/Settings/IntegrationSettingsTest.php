@@ -268,3 +268,35 @@ test('hides first-time setup guide after all integrations are connected', functi
     Livewire::test('pages::settings.integrations')
         ->assertDontSee('Einrichtung Schritt für Schritt');
 });
+
+test('shows only the signed-in user import logs with escaped Telegram content', function () {
+    $user = User::factory()->create();
+    $otherUser = User::factory()->create();
+    $user->telegramBringImportLogs()->create([
+        'status' => 'failed',
+        'telegram_message' => ['text' => '<script>alert("tracking")</script>'],
+        'parsed_items' => [['item' => 'Milch', 'spec' => '2x']],
+        'bring_request' => [
+            'method' => 'PUT',
+            'url' => 'https://api.getbring.com/rest/v2/bringlists/selected-list',
+            'payload' => ['changes' => [['itemId' => 'Milch', 'spec' => '2x']]],
+        ],
+        'bring_responses' => [['status' => 422, 'body' => ['error' => 'list unavailable']]],
+        'error' => 'Bring! API returned 422.',
+    ]);
+    $otherUser->telegramBringImportLogs()->create([
+        'status' => 'succeeded',
+        'telegram_message' => ['text' => 'FremdeListe'],
+    ]);
+    $this->actingAs($user);
+
+    $component = Livewire::test('pages::settings.integrations')
+        ->assertSee('Import-Protokoll')
+        ->assertSee('Bring!-Antworten')
+        ->assertSee('422')
+        ->assertDontSee('FremdeListe');
+
+    expect($component->html())
+        ->toContain('&lt;script&gt;')
+        ->not->toContain('<script>alert("tracking")</script>');
+});

@@ -8,6 +8,7 @@ use App\Services\BringService;
 use App\Services\ShoppingListParserService;
 use App\Services\TelegramBotService;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -44,6 +45,37 @@ test('dispatches a message to the job for the matching Telegram bot', function (
     $response->assertNoContent();
     Queue::assertPushed(ImportWhippToBringJob::class, fn (ImportWhippToBringJob $job): bool => $job->message === $message
         && $job->telegramBotId === $bot->id);
+});
+
+test('stores a linked Telegram message before dispatching it to the queue', function () {
+    Queue::fake();
+    $user = User::factory()->create();
+    $bot = TelegramBot::factory()->for($user)->create([
+        'webhook_secret' => 'allowed-secret',
+        'chat_id' => '12345',
+    ]);
+    $message = [
+        'message_id' => 42,
+        'chat' => ['id' => 12345, 'type' => 'group', 'title' => 'Einkauf'],
+        'from' => ['id' => 999, 'username' => 'telegram-user'],
+        'text' => 'Milch',
+    ];
+
+    $response = $this->postJson(route('webhooks.telegram.bring', ['bot_id' => $bot->id]), ['message' => $message], [
+        'X-Telegram-Bot-Api-Secret-Token' => 'allowed-secret',
+    ]);
+
+    $response->assertNoContent();
+    $importLog = $user->telegramBringImportLogs()->firstOrFail();
+
+    expect($importLog->status)->toBe('received')
+        ->and($importLog->telegram_message)->toBe([
+            'message_id' => 42,
+            'text' => 'Milch',
+            'chat_type' => 'group',
+            'chat_title' => 'Einkauf',
+        ]);
+    Queue::assertPushed(ImportWhippToBringJob::class, fn (ImportWhippToBringJob $job): bool => $job->importLogId === $importLog->id);
 });
 
 test('processes a Telegram webhook synchronously when configured', function () {
@@ -160,6 +192,64 @@ test('imports parsed text items and replies to the Telegram chat', function () {
         && $request->data()['chat_id'] === 12345
         && str_contains($request->data()['text'], '2 Artikel zu Bring! hinzugefügt')
         && str_contains($request->data()['text'], '500g Hackfleisch'));
+
+    $importLog = $user->telegramBringImportLogs()->firstOrFail();
+
+    expect($importLog->status)->toBe('succeeded')
+        ->and($importLog->telegram_message['text'])->toBe("500g Hackfleisch\n2x Milch")
+        ->and($importLog->parsed_items)->toBe([
+            ['item' => 'Hackfleisch', 'spec' => '500g'],
+            ['item' => 'Milch', 'spec' => '2x'],
+        ])
+        ->and($importLog->bring_request['url'])->toBe('https://api.getbring.com/rest/v2/bringlists/selected-list-uuid')
+        ->and($importLog->bring_request['payload']['changes'][0]['itemId'])->toBe('Hackfleisch')
+        ->and($importLog->bring_responses[0]['status'])->toBe(200);
+});
+
+test('records the Bring API failure and request details for a failed import', function () {
+    Http::preventStrayRequests();
+    Http::fake([
+        'api.getbring.com/rest/v2/bringauth' => Http::response([
+            'access_token' => 'bring-token',
+            'bringListUUID' => 'selected-list-uuid',
+            'uuid' => 'bring-user-uuid',
+        ]),
+        'api.getbring.com/rest/v2/bringlists/*' => Http::response([
+            'error' => 'list unavailable',
+            'access_token' => 'sensitive-response-token',
+        ], 422),
+        'api.telegram.org/bot123456:bot-token/sendMessage' => Http::response(['ok' => true]),
+    ]);
+    $user = User::factory()->create();
+    $account = BringAccount::factory()->for($user)->create([
+        'email' => 'bring@example.com',
+        'password' => 'secret-bring-password',
+        'list_uuid' => 'selected-list-uuid',
+    ]);
+    $bot = TelegramBot::factory()->for($user)->create([
+        'token' => '123456:bot-token',
+        'chat_id' => '12345',
+    ]);
+    Cache::forget('bring_auth_data_v2_'.$account->id);
+
+    expect(fn () => (new ImportWhippToBringJob([
+        'chat' => ['id' => 12345],
+        'text' => 'Milch',
+    ], $bot->id))->handle(
+        app(ShoppingListParserService::class),
+        app(BringService::class),
+        app(TelegramBotService::class),
+    ))->toThrow(RequestException::class);
+
+    $importLog = $user->telegramBringImportLogs()->firstOrFail();
+
+    expect($importLog->status)->toBe('failed')
+        ->and($importLog->bring_request['payload']['changes'][0]['itemId'])->toBe('Milch')
+        ->and($importLog->bring_responses[0]['status'])->toBe(422)
+        ->and($importLog->bring_responses[0]['body']['error'])->toBe('list unavailable')
+        ->and($importLog->bring_responses[0]['body']['access_token'])->toBe('[redacted]')
+        ->and($importLog->error)->not->toContain('secret-bring-password')
+        ->and($importLog->error)->not->toContain('123456:bot-token');
 });
 
 test('refreshes Bring authentication once after an unauthorized batch response', function () {

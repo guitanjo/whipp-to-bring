@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\TelegramBot;
+use App\Models\TelegramBringImportLog;
 use App\Models\User;
 use App\Services\BringService;
 use App\Services\TelegramBotService;
@@ -23,6 +24,9 @@ new #[Title('Integrationen')] class extends Component {
     public array $bringLists = [];
 
     public bool $bringListsLoaded = false;
+
+    /** @var array<int, array<string, mixed>> */
+    public array $importLogs = [];
 
     public string $telegramBotToken = '';
 
@@ -48,6 +52,7 @@ new #[Title('Integrationen')] class extends Component {
         $telegramBot = $user->telegramBot;
         $this->telegramBotUsername = $telegramBot?->bot_username ?? '';
         $this->telegramChatLinked = $telegramBot?->chat_id !== null;
+        $this->refreshImportLogs();
     }
 
     public function saveBringAccount(BringService $bring): void
@@ -245,6 +250,32 @@ new #[Title('Integrationen')] class extends Component {
 
         Flux::toast(variant: 'success', text: __('Telegram-Bot getrennt.'));
     }
+
+    public function refreshImportLogs(): void
+    {
+        $user = Auth::user();
+
+        if (! $user instanceof User) {
+            $this->importLogs = [];
+
+            return;
+        }
+
+        $this->importLogs = $user->telegramBringImportLogs()
+            ->latest('id')
+            ->limit(20)
+            ->get()
+            ->map(static fn (TelegramBringImportLog $log): array => [
+                'created_at' => $log->created_at?->format('d.m.Y H:i:s') ?? '',
+                'status' => $log->status,
+                'telegram_message' => $log->telegram_message,
+                'parsed_items' => $log->parsed_items,
+                'bring_request' => $log->bring_request,
+                'bring_responses' => $log->bring_responses,
+                'error' => $log->error,
+            ])
+            ->all();
+    }
 }; ?>
 
 <section class="w-full">
@@ -388,6 +419,85 @@ new #[Title('Integrationen')] class extends Component {
                         <flux:input wire:model="telegramBotToken" :label="__('Telegram-Bot-Token')" type="password" required autocomplete="off" />
                         <flux:button variant="primary" type="submit">{{ __('Telegram-Bot verbinden') }}</flux:button>
                     </form>
+                @endif
+            </section>
+
+            <flux:separator />
+
+            <section id="import-logs" class="scroll-mt-6 space-y-4">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <flux:heading size="lg">{{ __('Import-Protokoll') }}</flux:heading>
+                        <flux:text>{{ __('Hier siehst du die letzten 20 Telegram-Eingänge und die dazugehörigen Anfragen und Antworten der Bring!-API. Bleibt ein Eintrag auf „Empfangen“, wird er wahrscheinlich noch nicht von einem Queue-Worker verarbeitet. Zugangsdaten werden nicht protokolliert.') }}</flux:text>
+                    </div>
+                    <flux:button wire:click="refreshImportLogs">{{ __('Protokoll aktualisieren') }}</flux:button>
+                </div>
+
+                @if ($importLogs === [])
+                    <flux:text>{{ __('Noch keine Telegram-Importe protokolliert.') }}</flux:text>
+                @else
+                    <div class="space-y-3">
+                        @foreach ($importLogs as $importLog)
+                            <details class="rounded-xl border border-zinc-200 p-4 dark:border-zinc-700">
+                                <summary class="flex cursor-pointer flex-wrap items-center justify-between gap-3 font-medium">
+                                    <span>{{ $importLog['created_at'] }}</span>
+                                    <span @class([
+                                        'rounded-full px-2.5 py-1 text-xs font-semibold',
+                                        'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200' => $importLog['status'] === 'succeeded',
+                                        'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-200' => $importLog['status'] === 'failed',
+                                        'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200' => $importLog['status'] === 'no_items',
+                                        'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200' => in_array($importLog['status'], ['received', 'parsed'], true),
+                                    ])>{{ match ($importLog['status']) {
+                                        'succeeded' => __('Erfolgreich'),
+                                        'failed' => __('Fehlgeschlagen'),
+                                        'no_items' => __('Keine Artikel erkannt'),
+                                        'parsed' => __('Artikel erkannt'),
+                                        'received' => __('Empfangen'),
+                                        default => $importLog['status'],
+                                    } }}</span>
+                                </summary>
+
+                                <div class="mt-4 space-y-4">
+                                    <div>
+                                        <h4 class="text-sm font-semibold">{{ __('Telegram-Eingang') }}</h4>
+                                        <pre class="mt-2 overflow-x-auto rounded-lg bg-zinc-50 p-3 text-xs dark:bg-zinc-900">{{ json_encode($importLog['telegram_message'], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}</pre>
+                                    </div>
+
+                                    <div>
+                                        <h4 class="text-sm font-semibold">{{ __('Erkannte Artikel') }}</h4>
+                                        <pre class="mt-2 overflow-x-auto rounded-lg bg-zinc-50 p-3 text-xs dark:bg-zinc-900">{{ json_encode($importLog['parsed_items'], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}</pre>
+                                    </div>
+
+                                    <div>
+                                        <h4 class="text-sm font-semibold">{{ __('Bring!-Anfrage') }}</h4>
+                                        @if ($importLog['bring_request'] !== null)
+                                            <p class="mt-2 break-all text-xs">{{ $importLog['bring_request']['method'] }} {{ $importLog['bring_request']['url'] }}</p>
+                                            <pre class="mt-2 overflow-x-auto rounded-lg bg-zinc-50 p-3 text-xs dark:bg-zinc-900">{{ json_encode($importLog['bring_request']['payload'], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}</pre>
+                                        @else
+                                            <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-300">{{ __('Es wurde noch keine Anfrage an die Bring!-Listen-API gesendet.') }}</p>
+                                        @endif
+                                    </div>
+
+                                    <div>
+                                        <h4 class="text-sm font-semibold">{{ __('Bring!-Antworten') }}</h4>
+                                        @forelse ($importLog['bring_responses'] ?? [] as $bringResponse)
+                                            <p class="mt-2 text-xs font-semibold">{{ __('HTTP-Status: :status', ['status' => $bringResponse['status']]) }}</p>
+                                            <pre class="mt-2 overflow-x-auto rounded-lg bg-zinc-50 p-3 text-xs dark:bg-zinc-900">{{ json_encode($bringResponse['body'], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}</pre>
+                                        @empty
+                                            <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-300">{{ __('Noch keine Bring!-Antwort protokolliert.') }}</p>
+                                        @endforelse
+                                    </div>
+
+                                    @if ($importLog['error'] !== null)
+                                        <div>
+                                            <h4 class="text-sm font-semibold text-red-700 dark:text-red-300">{{ __('Fehler') }}</h4>
+                                            <pre class="mt-2 overflow-x-auto rounded-lg bg-red-50 p-3 text-xs text-red-900 dark:bg-red-950/40 dark:text-red-100">{{ $importLog['error'] }}</pre>
+                                        </div>
+                                    @endif
+                                </div>
+                            </details>
+                        @endforeach
+                    </div>
                 @endif
             </section>
         </div>

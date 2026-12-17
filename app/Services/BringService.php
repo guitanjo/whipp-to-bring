@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\BringAccount;
+use App\Models\TelegramBringImportLog;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -96,7 +97,7 @@ class BringService
     /**
      * @param  array<int, array{item: string, spec?: string}>  $items
      */
-    public function addBatch(array $items, BringAccount $account): void
+    public function addBatch(array $items, BringAccount $account, ?TelegramBringImportLog $importLog = null): void
     {
         $mappedItems = array_map(static fn (array $item): array => [
             'itemId' => $item['item'],
@@ -106,12 +107,25 @@ class BringService
         ], $items);
 
         $authData = $this->authenticate($account);
+        $url = self::BASE_URL.'/bringlists/'.rawurlencode($authData['list_uuid']);
+
+        $importLog?->forceFill([
+            'bring_request' => [
+                'method' => 'PUT',
+                'url' => $url,
+                'payload' => ['changes' => $mappedItems],
+            ],
+            'bring_responses' => [],
+        ])->save();
+
         $response = $this->sendBatch($authData, $mappedItems);
+        $this->recordBringResponse($importLog, $response);
 
         if ($response->unauthorized()) {
             $this->invalidateAuthentication($account);
             $authData = $this->authenticate($account);
             $response = $this->sendBatch($authData, $mappedItems);
+            $this->recordBringResponse($importLog, $response);
         }
 
         $response->throw();
@@ -146,5 +160,49 @@ class BringService
     private function authCacheKey(BringAccount $account): string
     {
         return 'bring_auth_data_v2_'.($account->exists ? $account->getKey() : hash('sha256', $account->email));
+    }
+
+    private function recordBringResponse(?TelegramBringImportLog $importLog, Response $response): void
+    {
+        if ($importLog === null) {
+            return;
+        }
+
+        $responses = $importLog->bring_responses ?? [];
+        $body = $response->json();
+
+        if (is_array($body)) {
+            $body = $this->redactSensitiveResponseValues($body);
+        } else {
+            $body = $response->body() === '' ? null : Str::limit($response->body(), 2000);
+        }
+
+        $responses[] = [
+            'status' => $response->status(),
+            'body' => $body,
+        ];
+
+        $importLog->forceFill(['bring_responses' => $responses])->save();
+    }
+
+    /**
+     * @param  array<string|int, mixed>  $data
+     * @return array<string|int, mixed>
+     */
+    private function redactSensitiveResponseValues(array $data): array
+    {
+        $redacted = [];
+
+        foreach ($data as $key => $value) {
+            if (is_string($key) && preg_match('/token|password|secret|authorization|api.?key/i', $key) === 1) {
+                $redacted[$key] = '[redacted]';
+
+                continue;
+            }
+
+            $redacted[$key] = is_array($value) ? $this->redactSensitiveResponseValues($value) : $value;
+        }
+
+        return $redacted;
     }
 }
