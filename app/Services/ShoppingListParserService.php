@@ -17,12 +17,21 @@ class ShoppingListParserService
     public function parseFromText(string $text): array
     {
         $items = [];
-        $quantityPattern = '\d+(?:[,.]\d+)?(?:\s*(?:kg|g|mg|l|ml|cl|x|stk\.?|stücke?|packungen?|pack|dosen?|flaschen?|bund|paar))?';
+        $listMarkerPattern = '/^\s*(?:[-*•]\s+|\[\s*[xX ]\s*\]\s*|\d+[.)]\s+)/u';
+        $hasFormattedListHeading = preg_match('/^[ \t]*🛒?[ \t]*Einkaufsliste[ \t]*[·:–—-]/imu', $text) === 1;
+        $hasListMarkers = preg_match($listMarkerPattern.'m', $text) === 1;
+        $unitPattern = '(?:kg|g|mg|l|ml|cl|x|stk\.?|stücke?|packungen?|pack|dosen?|flaschen?|bund|paar)';
+        $fractionPattern = '(?:\d+\s*)?[½¼¾⅓⅔⅛⅜⅝⅞]';
+        $quantityPattern = '(?:\d+(?:[,.]\d+)?(?:\s*'.$unitPattern.')?|'.$fractionPattern.'(?:\s*'.$unitPattern.')?)';
 
         foreach (preg_split('/\R/u', $text) ?: [] as $line) {
             $line = trim($line);
 
             if ($line === '') {
+                continue;
+            }
+
+            if ($hasFormattedListHeading && $hasListMarkers && preg_match($listMarkerPattern, $line) !== 1) {
                 continue;
             }
 
@@ -35,7 +44,10 @@ class ShoppingListParserService
 
             $spec = '';
 
-            if (preg_match('/^(.+?)\s*\(\s*('.$quantityPattern.')\s*\)\s*$/iu', $line, $matches) === 1) {
+            if (preg_match('/^(.+?)\s+[—–]\s+(.+)$/u', $line, $matches) === 1) {
+                $line = trim($matches[1]);
+                $spec = trim($matches[2]);
+            } elseif (preg_match('/^(.+?)\s*\(\s*('.$quantityPattern.')\s*\)\s*$/iu', $line, $matches) === 1) {
                 $line = trim($matches[1]);
                 $spec = trim($matches[2]);
             } elseif (preg_match('/^('.$quantityPattern.')\s+(.+)$/iu', $line, $matches) === 1) {

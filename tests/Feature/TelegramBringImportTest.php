@@ -456,3 +456,96 @@ test('parses list quantities, removes headers, and combines matching items', fun
         ['item' => 'Reis', 'spec' => '500 g'],
     ]);
 });
+
+test('parses a formatted Whipp shopping list without importing its headings or footer', function () {
+    $items = app(ShoppingListParserService::class)->parseFromText(<<<'TEXT'
+    🛒 Einkaufsliste · 21. – 27. Dez
+    Aldi Süd · 33 Artikel
+
+    🥦 OBST & GEMÜSE
+    • Babyspinat — 500g
+    • Brokkoli — 1½
+    • Cherrytomaten — 500g
+    • Ingwer — 25g
+    • Koriander, frisch — 25g
+    • Lauchzwiebeln — 5
+    • Limette — 2½
+    • Mungobohnensprossen — 250g
+    • Möhren — 2½
+    • Paprika rot — 5
+    • Petersilie, glatt — 25g
+    • Rote Zwiebel — 2½
+    • Tomaten — 5
+    • Zitrone — 4
+    • Zucchini — 2½
+    • Zwiebel — 2½
+
+    🐟 FLEISCH & FISCH
+    • Hähnchenbrustfilet — 1,5kg
+
+    🧀 KÜHLREGAL
+    • Cheddar — 150g
+    • Crème fraîche — 200g
+    • Eier — 10
+    • Mozzarella — 250g
+    • Parmesan (Hartkäse; Grana Padano geht auch) — 140g
+    • Schmand (24 %) — 150g
+
+    🥖 BROT & BACKWAREN
+    • Mais-Tortillas — 20
+
+    🥫 VORRAT
+    • Fusilli — 450g
+    • Gehackte Tomaten (Dose) — 1kg
+    • Hörnchennudeln — 380g
+    • Kritharaki (Orzo) — 400g
+    • Mie-Nudeln — 380g
+    • Pesto Genovese (Basilikum-Pesto) — 150g
+    • Tomatenmark — 40g
+
+    🧊 TIEFKÜHL
+    • Erbsen (TK) — 380g
+
+    🧂 GRUNDVORRAT
+    • Sojasauce
+
+    Rezeptkosten: 59,21 € von 60 €
+    Geplant mit Whipp
+    TEXT);
+
+    expect($items)->toBe([
+        ['item' => 'Babyspinat', 'spec' => '500g'],
+        ['item' => 'Brokkoli', 'spec' => '1½'],
+        ['item' => 'Cherrytomaten', 'spec' => '500g'],
+        ['item' => 'Ingwer', 'spec' => '25g'],
+        ['item' => 'Koriander, frisch', 'spec' => '25g'],
+        ['item' => 'Lauchzwiebeln', 'spec' => '5'],
+        ['item' => 'Limette', 'spec' => '2½'],
+        ['item' => 'Mungobohnensprossen', 'spec' => '250g'],
+        ['item' => 'Möhren', 'spec' => '2½'],
+        ['item' => 'Paprika rot', 'spec' => '5'],
+        ['item' => 'Petersilie, glatt', 'spec' => '25g'],
+        ['item' => 'Rote Zwiebel', 'spec' => '2½'],
+        ['item' => 'Tomaten', 'spec' => '5'],
+        ['item' => 'Zitrone', 'spec' => '4'],
+        ['item' => 'Zucchini', 'spec' => '2½'],
+        ['item' => 'Zwiebel', 'spec' => '2½'],
+        ['item' => 'Hähnchenbrustfilet', 'spec' => '1,5kg'],
+        ['item' => 'Cheddar', 'spec' => '150g'],
+        ['item' => 'Crème fraîche', 'spec' => '200g'],
+        ['item' => 'Eier', 'spec' => '10'],
+        ['item' => 'Mozzarella', 'spec' => '250g'],
+        ['item' => 'Parmesan (Hartkäse; Grana Padano geht auch)', 'spec' => '140g'],
+        ['item' => 'Schmand (24 %)', 'spec' => '150g'],
+        ['item' => 'Mais-Tortillas', 'spec' => '20'],
+        ['item' => 'Fusilli', 'spec' => '450g'],
+        ['item' => 'Gehackte Tomaten (Dose)', 'spec' => '1kg'],
+        ['item' => 'Hörnchennudeln', 'spec' => '380g'],
+        ['item' => 'Kritharaki (Orzo)', 'spec' => '400g'],
+        ['item' => 'Mie-Nudeln', 'spec' => '380g'],
+        ['item' => 'Pesto Genovese (Basilikum-Pesto)', 'spec' => '150g'],
+        ['item' => 'Tomatenmark', 'spec' => '40g'],
+        ['item' => 'Erbsen (TK)', 'spec' => '380g'],
+        ['item' => 'Sojasauce', 'spec' => ''],
+    ]);
+});
