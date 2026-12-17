@@ -21,7 +21,7 @@ class LoginOtpMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Your Whipp sign-in code',
+            subject: 'Your Telegram to Bring! sign-in code',
         );
     }
 

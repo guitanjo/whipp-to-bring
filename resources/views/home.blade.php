@@ -3,10 +3,10 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="description" content="Sende deine Einkaufsliste per Telegram an Whipp und übertrage sie direkt in deine Bring!-Liste.">
+        <meta name="description" content="Sende deine Einkaufsliste per Telegram und übertrage sie direkt in deine Bring!-Liste.">
         <meta name="theme-color" content="#f6f9fc">
 
-        <title>Whipp to Bring! – Einkaufslisten von Telegram zu Bring!</title>
+        <title>Telegram to Bring! – Einkaufslisten von Telegram zu Bring!</title>
 
         <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
         <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
@@ -23,9 +23,11 @@
             <div class="pointer-events-none absolute -right-36 top-0 -z-10 size-96 rounded-full bg-orange-100/70 blur-3xl"></div>
 
             <header class="mx-auto flex max-w-7xl items-center justify-between gap-6 px-5 py-5 sm:px-8 lg:px-10">
-                <a href="{{ route('home') }}" class="flex shrink-0 items-center gap-3" aria-label="Whipp to Bring! Startseite">
-                    <img src="{{ asset('logo.png') }}" alt="" class="size-12 rounded-2xl object-cover shadow-sm ring-1 ring-slate-200/70">
-                    <span class="text-lg font-bold tracking-tight">Whipp <span class="text-sky-600">to Bring!</span></span>
+                <a href="{{ route('home') }}" class="flex shrink-0 items-center gap-3" aria-label="Telegram to Bring! Startseite">
+                    <span class="flex size-12 items-center justify-center rounded-2xl bg-sky-600 text-white shadow-sm ring-1 ring-slate-200/70">
+                        <x-app-logo-icon class="size-8" />
+                    </span>
+                    <span class="text-lg font-bold tracking-tight">Telegram <span class="text-sky-600">to Bring!</span></span>
                 </a>
 
                 <nav class="hidden items-center gap-8 text-sm font-medium text-slate-600 md:flex" aria-label="Hauptnavigation">
@@ -62,7 +64,7 @@
                             <span class="text-sky-600">Direkt in Bring!</span>
                         </h1>
                         <p class="mt-7 max-w-xl text-lg leading-8 text-slate-600 sm:text-xl">
-                            Schick deinem persönlichen Telegram-Bot eine Einkaufsliste als Nachricht oder Foto. Whipp erkennt die Artikel und bringt sie direkt in deine Bring!-Liste.
+                            Schick deinem persönlichen Telegram-Bot eine Einkaufsliste als Nachricht oder Foto. Telegram to Bring! erkennt die Artikel und bringt sie direkt in deine Bring!-Liste.
                         </p>
 
                         <div class="mt-9 flex flex-col gap-4 sm:flex-row sm:items-center">
@@ -138,7 +140,9 @@
                                 </div>
                             </div>
 
-                            <img src="{{ asset('logo.png') }}" alt="Whipp to Bring! Logo" class="absolute left-1/2 top-1/2 z-10 size-32 -translate-x-1/2 -translate-y-1/2 rounded-[1.75rem] object-cover shadow-2xl shadow-sky-950/20 ring-4 ring-white sm:size-40" fetchpriority="high">
+                            <span aria-hidden="true" class="absolute left-1/2 top-1/2 z-10 flex size-32 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-[1.75rem] bg-sky-600 text-white shadow-2xl shadow-sky-950/20 ring-4 ring-white sm:size-40">
+                                <x-app-logo-icon class="size-20 sm:size-24" />
+                            </span>
                         </div>
                     </div>
                 </section>
@@ -165,7 +169,7 @@
                                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-6"><rect x="3" y="3" width="18" height="18" rx="3" stroke="currentColor" stroke-width="1.7" /><circle cx="8.5" cy="8.5" r="1.5" stroke="currentColor" stroke-width="1.7" /><path d="m21 15-5-5L5 21" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
                                 </span>
                                 <h3 class="mt-5 text-lg font-bold text-slate-900">Text oder Foto senden</h3>
-                                <p class="mt-2 leading-7 text-slate-600">Schick deine Liste so, wie du sie gerade hast. Whipp erkennt Artikel und Mengen aus Textnachrichten; Fotos lassen sich mit der optionalen Gemini-Bildanalyse importieren.</p>
+                                <p class="mt-2 leading-7 text-slate-600">Schick deine Liste so, wie du sie gerade hast. Telegram to Bring! erkennt Artikel und Mengen aus Textnachrichten; Fotos lassen sich mit der optionalen Gemini-Bildanalyse importieren.</p>
                             </article>
 
                             <article class="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm shadow-slate-900/[0.03]">
@@ -235,7 +239,7 @@
 
             <footer class="border-t border-slate-200 bg-white/60">
                 <div class="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-7 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
-                    <p class="font-medium text-slate-600">Whipp to Bring! <span class="font-normal text-slate-400">· Einkaufslisten über Telegram nach Bring!</span></p>
+                    <p class="font-medium text-slate-600">Telegram to Bring! <span class="font-normal text-slate-400">· Einkaufslisten über Telegram nach Bring!</span></p>
                     <a href="https://github.com/guitanjo/whipp-to-bring" class="font-medium transition hover:text-sky-700">Auf GitHub ansehen</a>
                 </div>
             </footer>
