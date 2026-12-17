@@ -224,7 +224,7 @@ new #[Title('Integrationen')] class extends Component {
                             <div class="min-w-0 space-y-1">
                                 <h3 class="font-semibold text-slate-900 dark:text-slate-100">{{ __('Chat verknüpfen') }}</h3>
                                 @if ($telegramBotUsername !== '')
-                                    <p class="text-sm leading-6 text-slate-600 dark:text-zinc-300">{{ __('Erstelle unten einen Verknüpfungscode. Öffne danach deinen Bot und sende innerhalb von 10 Minuten den angezeigten Befehl. So wird nur dein eigener Chat verbunden.') }}</p>
+                                    <p class="text-sm leading-6 text-slate-600 dark:text-zinc-300">{{ __('Erstelle unten einen Verknüpfungscode und sende den Befehl innerhalb von 10 Minuten in dem Chat, den du verwenden möchtest – privat an den Bot oder in die Gruppe. Es kann jeweils nur ein Chat verknüpft sein; ein neuer Code im anderen Chat wechselt die Verknüpfung.') }}</p>
                                     <a href="#telegram-linking" class="inline-flex text-sm font-semibold text-sky-700 underline decoration-sky-300 underline-offset-4 hover:text-sky-900 dark:text-sky-300 dark:hover:text-sky-200">{{ __('Zum Verknüpfungscode') }}</a>
                                 @else
                                     <p class="text-sm leading-6 text-slate-600 dark:text-zinc-300">{{ __('Sobald dein Bot verbunden ist, kannst du einen persönlichen Code erzeugen und damit deinen Telegram-Chat verknüpfen.') }}</p>
@@ -273,8 +273,9 @@ new #[Title('Integrationen')] class extends Component {
 
                     @if ($telegramLinkCode !== null)
                         <div class="rounded-lg border border-zinc-200 p-4 dark:border-zinc-700">
-                            <flux:text>{{ __('Öffne deinen Bot und sende innerhalb von 10 Minuten diesen Befehl:') }}</flux:text>
-                            <flux:heading class="mt-2">/start {{ $telegramLinkCode }}</flux:heading>
+                            <flux:text>{{ __('Sende innerhalb von 10 Minuten diesen Befehl im Chat, den du mit Bring! verbinden möchtest:') }}</flux:text>
+                            <flux:heading class="mt-2">/start@{{ $telegramBotUsername }} {{ $telegramLinkCode }}</flux:heading>
+                            <flux:text class="mt-3">{{ __('Für normale Gruppennachrichten (nicht nur Befehle) stelle in BotFather mit /setprivacy den Datenschutz für deinen Bot auf Disable. Falls Telegram danach keine Gruppennachrichten sendet, entferne den Bot aus der Gruppe und füge ihn erneut hinzu.') }}</flux:text>
                             <a href="https://t.me/{{ $telegramBotUsername }}" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex text-sm font-semibold text-sky-700 underline decoration-sky-300 underline-offset-4 hover:text-sky-900 dark:text-sky-300 dark:hover:text-sky-200">{{ __('Deinen Bot in Telegram öffnen') }}</a>
                         </div>
                     @endif

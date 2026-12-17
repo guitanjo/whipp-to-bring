@@ -79,8 +79,9 @@ php artisan migrate
 1. Melde dich über deine E-Mail-Adresse an und gib den zugestellten Einmalcode ein. Der Code ist zehn Minuten gültig und kann nur einmal verwendet werden.
 2. Öffne **Einstellungen → Integrationen** und trage deine Bring!-E-Mail und dein Bring!-Passwort ein. Eine Listen-UUID ist optional; standardmäßig wird die Liste aus der Bring!-Authentifizierung verwendet.
 3. Erstelle in BotFather einen Telegram-Bot und hinterlege dessen API-Token in denselben Einstellungen. Telegram to Bring! prüft den Token und registriert den Webhook automatisch.
-4. Erzeuge in Telegram to Bring! einen Verknüpfungscode und sende dem Bot innerhalb von zehn Minuten den angezeigten Befehl, zum Beispiel `/start ABCD1234`.
-5. Sende dem Bot eine Einkaufsliste als Nachricht oder als Foto. Die importierten Artikel und Mengen erscheinen anschließend in Bring!; der Bot bestätigt den Import.
+4. Erzeuge in Telegram to Bring! einen Verknüpfungscode und sende den angezeigten Befehl innerhalb von zehn Minuten in dem Chat, den du verwenden möchtest. In einer Gruppe verwendest du `/start@DeinBotname ABCD1234`. Es kann jeweils nur ein Chat verknüpft sein; ein neuer Code im anderen Chat wechselt die Verknüpfung.
+5. Damit der Bot normale Gruppennachrichten (nicht nur Befehle) erhält, öffne BotFather, sende `/setprivacy`, wähle deinen Bot und stelle den Datenschutz auf **Disable**. Falls Telegram danach keine normalen Gruppennachrichten sendet, entferne den Bot aus der Gruppe und füge ihn erneut hinzu.
+6. Sende im verknüpften Chat eine Einkaufsliste als Nachricht oder als Foto. Die importierten Artikel und Mengen erscheinen anschließend in Bring!; der Bot bestätigt den Import.
 
 Bring!-Zugangsdaten und Telegram-Bot-Tokens werden mit dem Laravel-`APP_KEY` verschlüsselt. Bewahre diesen Schlüssel sicher auf: Ohne ihn können gespeicherte Zugangsdaten nicht mehr entschlüsselt werden. Veröffentliche niemals deine `.env`-Datei oder echte API-Tokens.
 
