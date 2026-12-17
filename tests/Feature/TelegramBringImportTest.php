@@ -46,6 +46,34 @@ test('dispatches a message to the job for the matching Telegram bot', function (
         && $job->telegramBotId === $bot->id);
 });
 
+test('links a Telegram chat when the start command has a spaced bot mention', function () {
+    Http::preventStrayRequests();
+    Http::fake([
+        'api.telegram.org/bot123456:bot-token/sendMessage' => Http::response(['ok' => true]),
+    ]);
+    $user = User::factory()->create();
+    $bot = TelegramBot::factory()->for($user)->create([
+        'token' => '123456:bot-token',
+        'link_code_hash' => hash('sha256', 'F6KLNSKJ'),
+        'link_expires_at' => now()->addMinutes(10),
+    ]);
+
+    (new ImportWhippToBringJob([
+        'chat' => ['id' => 12345],
+        'text' => '/start @bring_guitan_bot F6KLNSKJ',
+    ], $bot->id))->handle(
+        app(ShoppingListParserService::class),
+        app(BringService::class),
+        app(TelegramBotService::class),
+    );
+
+    expect($bot->fresh()->chat_id)->toBe('12345')
+        ->and($bot->fresh()->link_code_hash)->toBeNull();
+    Http::assertSent(fn (Request $request): bool => $request->url() === 'https://api.telegram.org/bot123456:bot-token/sendMessage'
+        && $request->data()['chat_id'] === 12345
+        && str_contains($request->data()['text'], 'verknüpft'));
+});
+
 test('imports parsed text items and replies to the Telegram chat', function () {
     Http::preventStrayRequests();
     Http::fake([

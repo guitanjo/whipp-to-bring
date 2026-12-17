@@ -73,7 +73,7 @@ class TelegramBotService
 
     public function handleStartCommand(TelegramBot $bot, int|string $chatId, string $text): bool
     {
-        if (preg_match('/^\/start(?:@[A-Za-z0-9_]+)?(?:\s+(\S+))?\s*$/u', trim($text), $matches) !== 1) {
+        if (preg_match('/^\/start(?:@[A-Za-z0-9_]+)?(?:\s+@[A-Za-z0-9_]+)?(?:\s+(\S+))?\s*$/u', trim($text), $matches) !== 1) {
             return false;
         }
 
