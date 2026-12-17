@@ -18,7 +18,7 @@ Route::middleware('guest')->group(function () {
 
 Route::post('logout', Logout::class)->middleware('auth')->name('logout');
 
-Route::view('/', 'welcome')->name('home');
+Route::view('/', 'home')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::view('dashboard', 'dashboard')->name('dashboard');
