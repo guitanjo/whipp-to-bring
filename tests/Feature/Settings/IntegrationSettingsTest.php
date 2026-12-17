@@ -20,6 +20,7 @@ test('stores Bring credentials encrypted and allows a verified list to be select
             'access_token' => 'bring-token',
             'bringListUUID' => 'default-list-uuid',
             'uuid' => 'bring-user-uuid',
+            'publicUuid' => 'bring-public-user-uuid',
         ]),
         'api.getbring.com/rest/v2/bringusers/bring-user-uuid/lists' => Http::response([
             'lists' => [
@@ -65,6 +66,7 @@ test('does not save a Bring list UUID that is not available to the connected acc
             'access_token' => 'bring-token',
             'bringListUUID' => 'default-list-uuid',
             'uuid' => 'bring-user-uuid',
+            'publicUuid' => 'bring-public-user-uuid',
         ]),
         'api.getbring.com/rest/v2/bringusers/bring-user-uuid/lists' => Http::response([
             'lists' => [

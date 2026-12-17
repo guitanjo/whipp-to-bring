@@ -17,7 +17,7 @@ class BringService
     public const API_KEY = 'cof4Nc6D8saplXjE3h3HXqHH8m7VU2i1Gs0g85Sp';
 
     /**
-     * @return array{access_token: string, list_uuid: string, user_uuid: string}
+     * @return array{access_token: string, list_uuid: string, user_uuid: string, public_uuid: string}
      */
     public function authenticate(BringAccount $account): array
     {
@@ -35,8 +35,9 @@ class BringService
             $accessToken = $response->json('access_token');
             $listUuid = $account->list_uuid ?: $response->json('bringListUUID');
             $userUuid = $response->json('uuid');
+            $publicUuid = $response->json('publicUuid');
 
-            if (! is_string($accessToken) || $accessToken === '' || ! is_string($listUuid) || $listUuid === '' || ! is_string($userUuid) || $userUuid === '') {
+            if (! is_string($accessToken) || $accessToken === '' || ! is_string($listUuid) || $listUuid === '' || ! is_string($userUuid) || $userUuid === '' || ! is_string($publicUuid) || $publicUuid === '') {
                 throw new RuntimeException('Bring! authentication response is missing credentials or UUIDs.');
             }
 
@@ -44,6 +45,7 @@ class BringService
                 'access_token' => $accessToken,
                 'list_uuid' => $listUuid,
                 'user_uuid' => $userUuid,
+                'public_uuid' => $publicUuid,
             ];
         });
     }
@@ -100,6 +102,10 @@ class BringService
     public function addBatch(array $items, BringAccount $account, ?TelegramBringImportLog $importLog = null): void
     {
         $mappedItems = array_map(static fn (array $item): array => [
+            'accuracy' => '0.0',
+            'altitude' => '0.0',
+            'latitude' => '0.0',
+            'longitude' => '0.0',
             'itemId' => $item['item'],
             'spec' => $item['spec'] ?? '',
             'uuid' => (string) Str::uuid(),
@@ -140,8 +146,8 @@ class BringService
     }
 
     /**
-     * @param  array{access_token: string, list_uuid: string, user_uuid: string}  $authData
-     * @param  array<int, array{itemId: string, spec: string, uuid: string, operation: string}>  $items
+     * @param  array{access_token: string, list_uuid: string, user_uuid: string, public_uuid: string}  $authData
+     * @param  array<int, array{accuracy: string, altitude: string, latitude: string, longitude: string, itemId: string, spec: string, uuid: string, operation: string}>  $items
      */
     private function sendBatch(array $authData, array $items): Response
     {
@@ -155,6 +161,7 @@ class BringService
                 'X-BRING-APPLICATION' => 'bring',
                 'X-BRING-COUNTRY' => 'DE',
                 'X-BRING-USER-UUID' => $authData['user_uuid'],
+                'X-BRING-PUBLIC-USER-UUID' => $authData['public_uuid'],
             ])
             ->put(self::BASE_URL.'/bringlists/'.rawurlencode($authData['list_uuid']), [
                 'changes' => $items,
@@ -164,7 +171,7 @@ class BringService
 
     private function authCacheKey(BringAccount $account): string
     {
-        return 'bring_auth_data_v2_'.($account->exists ? $account->getKey() : hash('sha256', $account->email));
+        return 'bring_auth_data_v3_'.($account->exists ? $account->getKey() : hash('sha256', $account->email));
     }
 
     private function recordBringResponse(?TelegramBringImportLog $importLog, Response $response): void

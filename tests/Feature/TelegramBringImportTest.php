@@ -117,6 +117,7 @@ test('acknowledges a synchronous Telegram webhook after Bring rejects the import
             'access_token' => 'bring-token',
             'bringListUUID' => 'selected-list-uuid',
             'uuid' => 'bring-user-uuid',
+            'publicUuid' => 'bring-public-user-uuid',
         ]),
         'api.getbring.com/rest/v2/bringlists/*' => Http::response([
             'error' => 'Unsupported Media Type',
@@ -135,7 +136,7 @@ test('acknowledges a synchronous Telegram webhook after Bring rejects the import
         'webhook_secret' => 'allowed-secret',
         'chat_id' => '12345',
     ]);
-    Cache::forget('bring_auth_data_v2_'.$account->id);
+    Cache::forget('bring_auth_data_v3_'.$account->id);
 
     $response = $this->postJson(route('webhooks.telegram.bring', ['bot_id' => $bot->id]), [
         'message' => [
@@ -192,6 +193,7 @@ test('imports parsed text items and replies to the Telegram chat', function () {
             'access_token' => 'bring-token',
             'bringListUUID' => 'default-list-uuid',
             'uuid' => 'bring-user-uuid',
+            'publicUuid' => 'bring-public-user-uuid',
         ]),
         'api.getbring.com/rest/v2/bringlists/*' => Http::response([]),
         'api.telegram.org/bot123456:bot-token/sendMessage' => Http::response(['ok' => true]),
@@ -206,7 +208,7 @@ test('imports parsed text items and replies to the Telegram chat', function () {
         'token' => '123456:bot-token',
         'chat_id' => '12345',
     ]);
-    Cache::forget('bring_auth_data_v2_'.$account->id);
+    Cache::forget('bring_auth_data_v3_'.$account->id);
     $message = [
         'chat' => ['id' => 12345],
         'text' => "500g Hackfleisch\n2x Milch",
@@ -229,10 +231,15 @@ test('imports parsed text items and replies to the Telegram chat', function () {
             && $request->hasHeader('Content-Type', 'application/json')
             && $request->hasHeader('X-BRING-CLIENT', 'android')
             && $request->hasHeader('X-BRING-APPLICATION', 'bring')
+            && $request->hasHeader('X-BRING-PUBLIC-USER-UUID', 'bring-public-user-uuid')
             && $request->data()['sender'] === ''
             && $request->hasHeader('X-BRING-USER-UUID', 'bring-user-uuid')
             && $changes[0]['itemId'] === 'Hackfleisch'
             && $changes[0]['spec'] === '500g'
+            && $changes[0]['accuracy'] === '0.0'
+            && $changes[0]['altitude'] === '0.0'
+            && $changes[0]['latitude'] === '0.0'
+            && $changes[0]['longitude'] === '0.0'
             && Str::isUuid($changes[0]['uuid'])
             && $changes[0]['operation'] === 'TO_PURCHASE'
             && $changes[1]['itemId'] === 'Milch'
@@ -265,6 +272,7 @@ test('records the Bring API failure and request details for a failed import', fu
             'access_token' => 'bring-token',
             'bringListUUID' => 'selected-list-uuid',
             'uuid' => 'bring-user-uuid',
+            'publicUuid' => 'bring-public-user-uuid',
         ]),
         'api.getbring.com/rest/v2/bringlists/*' => Http::response([
             'error' => 'list unavailable',
@@ -282,7 +290,7 @@ test('records the Bring API failure and request details for a failed import', fu
         'token' => '123456:bot-token',
         'chat_id' => '12345',
     ]);
-    Cache::forget('bring_auth_data_v2_'.$account->id);
+    Cache::forget('bring_auth_data_v3_'.$account->id);
 
     expect(fn () => (new ImportWhippToBringJob([
         'chat' => ['id' => 12345],
@@ -316,6 +324,7 @@ test('refreshes Bring authentication once after an unauthorized batch response',
                 'access_token' => 'bring-token-'.$authRequests,
                 'bringListUUID' => 'list-uuid',
                 'uuid' => 'bring-user-uuid',
+                'publicUuid' => 'bring-public-user-uuid',
             ]);
         },
         'api.getbring.com/rest/v2/bringlists/*' => function (Request $request) use (&$batchRequests) {
@@ -329,7 +338,7 @@ test('refreshes Bring authentication once after an unauthorized batch response',
         'email' => 'bring@example.com',
         'password' => 'bring-password',
     ]);
-    Cache::forget('bring_auth_data_v2_'.$account->id);
+    Cache::forget('bring_auth_data_v3_'.$account->id);
 
     app(BringService::class)->addBatch([
         ['item' => 'Milch', 'spec' => '2x'],
@@ -381,6 +390,7 @@ test('imports items extracted from a Telegram photo', function () {
             'access_token' => 'bring-token',
             'bringListUUID' => 'list-uuid',
             'uuid' => 'bring-user-uuid',
+            'publicUuid' => 'bring-public-user-uuid',
         ]),
         'api.getbring.com/rest/v2/bringlists/*' => Http::response([]),
         'api.telegram.org/bot123456:bot-token/sendMessage' => Http::response(['ok' => true]),
