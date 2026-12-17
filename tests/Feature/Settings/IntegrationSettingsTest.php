@@ -13,15 +13,34 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 
-test('stores Bring credentials encrypted and scoped to the signed-in user', function () {
+test('stores Bring credentials encrypted and allows a verified list to be selected', function () {
+    Http::preventStrayRequests();
+    Http::fake([
+        'api.getbring.com/rest/v2/bringauth' => Http::response([
+            'access_token' => 'bring-token',
+            'bringListUUID' => 'default-list-uuid',
+            'uuid' => 'bring-user-uuid',
+        ]),
+        'api.getbring.com/rest/v2/bringusers/bring-user-uuid/lists' => Http::response([
+            'lists' => [
+                ['listUuid' => 'bring-list-123', 'name' => 'Einkauf Zuhause'],
+            ],
+        ]),
+    ]);
     $user = User::factory()->create();
     $this->actingAs($user);
 
     Livewire::test('pages::settings.integrations')
         ->set('bringEmail', 'bring@example.com')
         ->set('bringPassword', 'secret-bring-password')
-        ->set('bringListUuid', 'bring-list-123')
         ->call('saveBringAccount')
+        ->assertHasNoErrors()
+        ->call('loadBringLists')
+        ->assertHasNoErrors()
+        ->assertSee('Einkauf Zuhause')
+        ->assertSee('bring-list-123')
+        ->set('bringListUuid', 'bring-list-123')
+        ->call('saveBringList')
         ->assertHasNoErrors();
 
     $account = $user->bringAccount()->firstOrFail();
@@ -31,6 +50,71 @@ test('stores Bring credentials encrypted and scoped to the signed-in user', func
 
     expect(DB::table('bring_accounts')->where('id', $account->id)->value('password'))
         ->not->toBe('secret-bring-password');
+
+    Http::assertSent(fn (Request $request): bool => $request->url() === 'https://api.getbring.com/rest/v2/bringusers/bring-user-uuid/lists'
+        && $request->hasHeader('Authorization', 'Bearer bring-token')
+        && $request->hasHeader('X-BRING-USER-UUID', 'bring-user-uuid')
+        && $request->hasHeader('X-BRING-CLIENT-SOURCE', 'webApp')
+        && $request->hasHeader('X-BRING-COUNTRY', 'DE'));
+});
+
+test('does not save a Bring list UUID that is not available to the connected account', function () {
+    Http::preventStrayRequests();
+    Http::fake([
+        'api.getbring.com/rest/v2/bringauth' => Http::response([
+            'access_token' => 'bring-token',
+            'bringListUUID' => 'default-list-uuid',
+            'uuid' => 'bring-user-uuid',
+        ]),
+        'api.getbring.com/rest/v2/bringusers/bring-user-uuid/lists' => Http::response([
+            'lists' => [
+                ['listUuid' => 'owned-list-uuid', 'name' => 'Eigene Liste'],
+            ],
+        ]),
+    ]);
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    Livewire::test('pages::settings.integrations')
+        ->set('bringEmail', 'bring@example.com')
+        ->set('bringPassword', 'secret-bring-password')
+        ->call('saveBringAccount')
+        ->set('bringListUuid', 'another-users-list-uuid')
+        ->call('saveBringList')
+        ->assertHasErrors('bringListUuid');
+
+    expect($user->bringAccount()->firstOrFail()->list_uuid)->toBeNull();
+});
+
+test('shows a saved Bring list UUID before the available lists are refreshed', function () {
+    $user = User::factory()->create();
+    $user->bringAccount()->create([
+        'email' => 'bring@example.com',
+        'password' => 'secret-bring-password',
+        'list_uuid' => 'saved-list-uuid',
+    ]);
+    $this->actingAs($user);
+
+    Livewire::test('pages::settings.integrations')
+        ->assertSee('saved-list-uuid');
+});
+
+test('clears the selected Bring list when the account credentials change', function () {
+    $user = User::factory()->create();
+    $user->bringAccount()->create([
+        'email' => 'old-bring@example.com',
+        'password' => 'old-secret',
+        'list_uuid' => 'old-list-uuid',
+    ]);
+    $this->actingAs($user);
+
+    Livewire::test('pages::settings.integrations')
+        ->set('bringEmail', 'new-bring@example.com')
+        ->set('bringPassword', 'new-secret')
+        ->call('saveBringAccount')
+        ->assertHasNoErrors();
+
+    expect($user->bringAccount()->firstOrFail()->list_uuid)->toBeNull();
 });
 
 test('connects a Telegram bot and registers its secret-protected webhook', function () {

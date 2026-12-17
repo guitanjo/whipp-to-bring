@@ -19,6 +19,11 @@ new #[Title('Integrationen')] class extends Component {
 
     public bool $bringAccountConfigured = false;
 
+    /** @var array<int, array{list_uuid: string, name: string}> */
+    public array $bringLists = [];
+
+    public bool $bringListsLoaded = false;
+
     public string $telegramBotToken = '';
 
     public string $telegramBotUsername = '';
@@ -50,7 +55,6 @@ new #[Title('Integrationen')] class extends Component {
         $validated = $this->validate([
             'bringEmail' => ['required', 'email', 'max:254'],
             'bringPassword' => ['required', 'string', 'max:4096'],
-            'bringListUuid' => ['nullable', 'string', 'max:255'],
         ]);
         $user = Auth::user();
 
@@ -59,19 +63,90 @@ new #[Title('Integrationen')] class extends Component {
         }
 
         $account = $user->bringAccount()->firstOrNew();
+        $credentialsChanged = ! $account->exists
+            || $account->email !== $validated['bringEmail']
+            || $account->password !== $validated['bringPassword'];
         $account->fill([
             'email' => $validated['bringEmail'],
             'password' => $validated['bringPassword'],
-            'list_uuid' => $validated['bringListUuid'] ?: null,
         ]);
+
+        if ($credentialsChanged) {
+            $account->list_uuid = null;
+        }
+
         $account->user()->associate($user);
         $account->save();
         $bring->invalidateAuthentication($account);
 
         $this->bringAccountConfigured = true;
         $this->bringPassword = '';
+        $this->bringListUuid = $account->list_uuid ?? '';
+        $this->bringLists = [];
+        $this->bringListsLoaded = false;
 
         Flux::toast(variant: 'success', text: __('Bring!-Konto gespeichert.'));
+    }
+
+    public function loadBringLists(BringService $bring): void
+    {
+        $account = Auth::user()?->bringAccount()->first();
+
+        if ($account === null) {
+            $this->addError('bringListUuid', __('Speichere zuerst dein Bring!-Konto.'));
+
+            return;
+        }
+
+        try {
+            $this->bringLists = $bring->getLists($account);
+            $this->bringListsLoaded = true;
+        } catch (\Throwable) {
+            $this->bringLists = [];
+            $this->bringListsLoaded = false;
+            $this->addError('bringListUuid', __('Bring!-Listen konnten nicht abgerufen werden. Prüfe deine Zugangsdaten und versuche es erneut.'));
+        }
+    }
+
+    public function saveBringList(BringService $bring): void
+    {
+        $validated = $this->validate([
+            'bringListUuid' => ['nullable', 'string', 'max:255'],
+        ]);
+        $user = Auth::user();
+
+        if (! $user instanceof User || ($account = $user->bringAccount()->first()) === null) {
+            $this->addError('bringListUuid', __('Verbinde zuerst dein Bring!-Konto.'));
+
+            return;
+        }
+
+        $listUuid = $validated['bringListUuid'] ?: null;
+
+        if ($listUuid !== null) {
+            try {
+                $this->bringLists = $bring->getLists($account);
+                $this->bringListsLoaded = true;
+            } catch (\Throwable) {
+                $this->bringLists = [];
+                $this->bringListsLoaded = false;
+                $this->addError('bringListUuid', __('Bring!-Listen konnten nicht abgerufen werden. Prüfe deine Zugangsdaten und versuche es erneut.'));
+
+                return;
+            }
+
+            if (! in_array($listUuid, array_column($this->bringLists, 'list_uuid'), true)) {
+                $this->addError('bringListUuid', __('Diese Bring!-Liste ist für dein Konto nicht verfügbar. Lade die Listen erneut.'));
+
+                return;
+            }
+        }
+
+        $account->forceFill(['list_uuid' => $listUuid])->save();
+        $bring->invalidateAuthentication($account);
+        $this->bringListUuid = $listUuid ?? '';
+
+        Flux::toast(variant: 'success', text: __('Bring!-Zielliste gespeichert.'));
     }
 
     public function connectTelegramBot(TelegramBotService $telegram): void
@@ -194,7 +269,7 @@ new #[Title('Integrationen')] class extends Component {
                             ])>{{ $bringAccountConfigured ? '✓' : '1' }}</span>
                             <div class="min-w-0 space-y-1">
                                 <h3 class="font-semibold text-slate-900 dark:text-slate-100">{{ __('Bring!-Konto verbinden') }}</h3>
-                                <p class="text-sm leading-6 text-slate-600 dark:text-zinc-300">{{ __('Nutze dieselbe E-Mail-Adresse und dasselbe Passwort, mit denen du dich bei Bring! anmeldest. Die Listen-ID ist optional und kann leer bleiben.') }}</p>
+                                <p class="text-sm leading-6 text-slate-600 dark:text-zinc-300">{{ __('Nutze dieselbe E-Mail-Adresse und dasselbe Passwort, mit denen du dich bei Bring! anmeldest. Deine Zielliste kannst du nach dem Speichern auswählen.') }}</p>
                                 <a href="#bring-account" class="inline-flex text-sm font-semibold text-sky-700 underline decoration-sky-300 underline-offset-4 hover:text-sky-900 dark:text-sky-300 dark:hover:text-sky-200">{{ __('Zu den Bring!-Feldern') }}</a>
                             </div>
                         </li>
@@ -248,10 +323,39 @@ new #[Title('Integrationen')] class extends Component {
                 <form wire:submit="saveBringAccount" class="space-y-4">
                     <flux:input wire:model="bringEmail" :label="__('E-Mail-Adresse deines Bring!-Kontos')" type="email" required autocomplete="email" />
                     <flux:input wire:model="bringPassword" :label="__('Passwort deines Bring!-Kontos')" type="password" required autocomplete="new-password" />
-                    <flux:input wire:model="bringListUuid" :label="__('Listen-ID (optional)')" type="text" />
 
                     <flux:button variant="primary" type="submit">{{ __('Bring!-Konto speichern') }}</flux:button>
                 </form>
+
+                @if ($bringAccountConfigured)
+                    <div class="space-y-3">
+                        <label for="bring-list-uuid" class="block space-y-2">
+                            <span class="text-sm font-medium text-zinc-800 dark:text-white">{{ __('Zielliste für Telegram-Importe') }}</span>
+                            <select id="bring-list-uuid" wire:model="bringListUuid" class="block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
+                                <option value="">{{ __('Standardliste aus deinem Bring!-Konto') }}</option>
+                                @if ($bringListUuid !== '' && ! in_array($bringListUuid, array_column($bringLists, 'list_uuid'), true))
+                                    <option value="{{ $bringListUuid }}">{{ __('Gespeicherte Zielliste') }} — {{ $bringListUuid }}</option>
+                                @endif
+                                @foreach ($bringLists as $list)
+                                    <option value="{{ $list['list_uuid'] }}">{{ $list['name'] }} — {{ $list['list_uuid'] }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+
+                        <div class="flex flex-wrap gap-3">
+                            <flux:button wire:click="loadBringLists">{{ __('Listen abrufen') }}</flux:button>
+                            <flux:button variant="primary" wire:click="saveBringList">{{ __('Zielliste speichern') }}</flux:button>
+                        </div>
+
+                        @error('bringListUuid')
+                            <flux:text>{{ $message }}</flux:text>
+                        @enderror
+
+                        @if ($bringListsLoaded && $bringLists === [])
+                            <flux:text>{{ __('Für dieses Bring!-Konto wurden keine Listen gefunden.') }}</flux:text>
+                        @endif
+                    </div>
+                @endif
             </section>
 
             <flux:separator />

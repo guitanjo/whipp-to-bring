@@ -10,7 +10,7 @@
 
 - **Passwortlos anmelden:** Ein Einmalcode kommt per E-Mail. Die erste bestätigte Anmeldung erstellt automatisch ein Konto.
 - **Eigener Telegram-Bot:** Verbinde deinen Bot-Token aus [BotFather](https://t.me/BotFather) und verknüpfe deinen Chat mit einem einmaligen Start-Code.
-- **Bring!-Konto pro Nutzer:** Hinterlege deine Bring!-E-Mail, dein Bring!-Passwort und bei Bedarf eine Listen-UUID.
+- **Bring!-Konto pro Nutzer:** Hinterlege deine Bring!-E-Mail und dein Bring!-Passwort, rufe deine Bring!-Listen ab und wähle die Zielliste aus.
 - **Textlisten importieren:** Aufzählungszeichen und Überschriften werden bereinigt; Mengen wie `500g`, `2x` oder `1,5 l` werden erkannt und passende Einträge zusammengeführt.
 - **Fotos importieren:** Screenshots werden mit Gemini `2.5 Flash` ausgewertet; UI-Elemente und abgehakte Einträge werden ignoriert.
 - **Flexible Verarbeitung:** Standardmäßig antwortet der Telegram-Webhook sofort mit `204`; Import und Bestätigung laufen über die Laravel-Queue. Per `.env` lässt sich der Import für diesen Webhook synchron ausführen.
@@ -80,7 +80,7 @@ php artisan migrate
 ## Integrationen verbinden
 
 1. Melde dich über deine E-Mail-Adresse an und gib den zugestellten Einmalcode ein. Der Code ist zehn Minuten gültig und kann nur einmal verwendet werden.
-2. Öffne **Einstellungen → Integrationen** und trage deine Bring!-E-Mail und dein Bring!-Passwort ein. Eine Listen-UUID ist optional; standardmäßig wird die Liste aus der Bring!-Authentifizierung verwendet.
+2. Öffne **Einstellungen → Integrationen** und trage deine Bring!-E-Mail und dein Bring!-Passwort ein. Rufe anschließend deine Bring!-Listen ab und wähle die Zielliste; ohne Auswahl wird die Standardliste deines Bring!-Kontos verwendet.
 3. Erstelle in BotFather einen Telegram-Bot und hinterlege dessen API-Token in denselben Einstellungen. Telegram to Bring! prüft den Token und registriert den Webhook automatisch.
 4. Erzeuge in Telegram to Bring! einen Verknüpfungscode und sende den angezeigten Befehl innerhalb von zehn Minuten in dem Chat, den du verwenden möchtest. In einer Gruppe verwendest du `/start@DeinBotname ABCD1234`. Es kann jeweils nur ein Chat verknüpft sein; ein neuer Code im anderen Chat wechselt die Verknüpfung.
 5. Damit der Bot normale Gruppennachrichten (nicht nur Befehle) erhält, öffne BotFather, sende `/setprivacy`, wähle deinen Bot und stelle den Datenschutz auf **Disable**. Falls Telegram danach keine normalen Gruppennachrichten sendet, entferne den Bot aus der Gruppe und füge ihn erneut hinzu.

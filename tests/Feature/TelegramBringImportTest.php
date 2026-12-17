@@ -110,7 +110,8 @@ test('imports parsed text items and replies to the Telegram chat', function () {
     Http::fake([
         'api.getbring.com/rest/v2/bringauth' => Http::response([
             'access_token' => 'bring-token',
-            'bringListUUID' => 'list-uuid',
+            'bringListUUID' => 'default-list-uuid',
+            'uuid' => 'bring-user-uuid',
         ]),
         'api.getbring.com/rest/v2/bringlists/*' => Http::response([]),
         'api.telegram.org/bot123456:bot-token/sendMessage' => Http::response(['ok' => true]),
@@ -119,13 +120,13 @@ test('imports parsed text items and replies to the Telegram chat', function () {
     $account = BringAccount::factory()->for($user)->create([
         'email' => 'bring@example.com',
         'password' => 'bring-password',
-        'list_uuid' => null,
+        'list_uuid' => 'selected-list-uuid',
     ]);
     $bot = TelegramBot::factory()->for($user)->create([
         'token' => '123456:bot-token',
         'chat_id' => '12345',
     ]);
-    Cache::forget('bring_auth_data_'.$account->id);
+    Cache::forget('bring_auth_data_v2_'.$account->id);
     $message = [
         'chat' => ['id' => 12345],
         'text' => "500g Hackfleisch\n2x Milch",
@@ -138,13 +139,14 @@ test('imports parsed text items and replies to the Telegram chat', function () {
     );
 
     Http::assertSent(function (Request $request): bool {
-        if ($request->method() !== 'PUT' || ! str_ends_with($request->url(), '/bringlists/list-uuid')) {
+        if ($request->method() !== 'PUT' || ! str_ends_with($request->url(), '/bringlists/selected-list-uuid')) {
             return false;
         }
 
         $changes = $request->data()['changes'] ?? [];
 
         return count($changes) === 2
+            && $request->hasHeader('X-BRING-USER-UUID', 'bring-user-uuid')
             && $changes[0]['itemId'] === 'Hackfleisch'
             && $changes[0]['spec'] === '500g'
             && Str::isUuid($changes[0]['uuid'])
@@ -171,6 +173,7 @@ test('refreshes Bring authentication once after an unauthorized batch response',
             return Http::response([
                 'access_token' => 'bring-token-'.$authRequests,
                 'bringListUUID' => 'list-uuid',
+                'uuid' => 'bring-user-uuid',
             ]);
         },
         'api.getbring.com/rest/v2/bringlists/*' => function (Request $request) use (&$batchRequests) {
@@ -184,7 +187,7 @@ test('refreshes Bring authentication once after an unauthorized batch response',
         'email' => 'bring@example.com',
         'password' => 'bring-password',
     ]);
-    Cache::forget('bring_auth_data_'.$account->id);
+    Cache::forget('bring_auth_data_v2_'.$account->id);
 
     app(BringService::class)->addBatch([
         ['item' => 'Milch', 'spec' => '2x'],
@@ -235,6 +238,7 @@ test('imports items extracted from a Telegram photo', function () {
         'api.getbring.com/rest/v2/bringauth' => Http::response([
             'access_token' => 'bring-token',
             'bringListUUID' => 'list-uuid',
+            'uuid' => 'bring-user-uuid',
         ]),
         'api.getbring.com/rest/v2/bringlists/*' => Http::response([]),
         'api.telegram.org/bot123456:bot-token/sendMessage' => Http::response(['ok' => true]),
