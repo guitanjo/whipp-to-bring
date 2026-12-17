@@ -44,7 +44,8 @@ test('dispatches a message to the job for the matching Telegram bot', function (
 
     $response->assertNoContent();
     Queue::assertPushed(ImportWhippToBringJob::class, fn (ImportWhippToBringJob $job): bool => $job->message === $message
-        && $job->telegramBotId === $bot->id);
+        && $job->telegramBotId === $bot->id
+        && $job->tries === 1);
 });
 
 test('stores a linked Telegram message before dispatching it to the queue', function () {
@@ -107,6 +108,53 @@ test('processes a Telegram webhook synchronously when configured', function () {
     $response->assertNoContent();
     expect($bot->fresh()->chat_id)->toBe('12345')
         ->and($bot->fresh()->link_code_hash)->toBeNull();
+});
+
+test('acknowledges a synchronous Telegram webhook after Bring rejects the import', function () {
+    Http::preventStrayRequests();
+    Http::fake([
+        'api.getbring.com/rest/v2/bringauth' => Http::response([
+            'access_token' => 'bring-token',
+            'bringListUUID' => 'selected-list-uuid',
+            'uuid' => 'bring-user-uuid',
+        ]),
+        'api.getbring.com/rest/v2/bringlists/*' => Http::response([
+            'error' => 'Unsupported Media Type',
+        ], 415),
+        'api.telegram.org/bot123456:bot-token/sendMessage' => Http::response(['ok' => true]),
+    ]);
+    config(['services.telegram_bring.import_sync' => true]);
+    $user = User::factory()->create();
+    $account = BringAccount::factory()->for($user)->create([
+        'email' => 'bring@example.com',
+        'password' => 'bring-password',
+        'list_uuid' => 'selected-list-uuid',
+    ]);
+    $bot = TelegramBot::factory()->for($user)->create([
+        'token' => '123456:bot-token',
+        'webhook_secret' => 'allowed-secret',
+        'chat_id' => '12345',
+    ]);
+    Cache::forget('bring_auth_data_v2_'.$account->id);
+
+    $response = $this->postJson(route('webhooks.telegram.bring', ['bot_id' => $bot->id]), [
+        'message' => [
+            'message_id' => 42,
+            'chat' => ['id' => 12345],
+            'text' => '/setprivatcy',
+        ],
+    ], [
+        'X-Telegram-Bot-Api-Secret-Token' => 'allowed-secret',
+    ]);
+
+    $response->assertNoContent();
+    $importLog = $user->telegramBringImportLogs()->firstOrFail();
+
+    expect($importLog->status)->toBe('failed')
+        ->and($importLog->bring_responses[0]['status'])->toBe(415);
+    Http::assertSentCount(3);
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT'
+        && $request->data()['changes'][0]['itemId'] === '/setprivatcy');
 });
 
 test('links a Telegram chat when the start command has a spaced bot mention', function () {

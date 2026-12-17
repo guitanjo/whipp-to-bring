@@ -18,9 +18,7 @@ class ImportWhippToBringJob implements ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 2;
-
-    public int $backoff = 10;
+    public int $tries = 1;
 
     /**
      * @param  array<string, mixed>  $message

@@ -7,6 +7,7 @@ use App\Models\TelegramBringImportLog;
 use App\Services\TelegramBotService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Throwable;
 
 class TelegramBringWebhookController extends Controller
 {
@@ -47,7 +48,11 @@ class TelegramBringWebhookController extends Controller
             }
 
             if (config('services.telegram_bring.import_sync', false)) {
-                ImportWhippToBringJob::dispatchSync($message, $bot->id, $importLogId);
+                try {
+                    ImportWhippToBringJob::dispatchSync($message, $bot->id, $importLogId);
+                } catch (Throwable) {
+                    // The job has logged the failure; acknowledge the webhook to prevent Telegram redelivery.
+                }
             } else {
                 ImportWhippToBringJob::dispatch($message, $bot->id, $importLogId);
             }
