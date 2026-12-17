@@ -13,7 +13,7 @@
 - **Bring!-Konto pro Nutzer:** Hinterlege deine Bring!-E-Mail, dein Bring!-Passwort und bei Bedarf eine Listen-UUID.
 - **Textlisten importieren:** Aufzählungszeichen und Überschriften werden bereinigt; Mengen wie `500g`, `2x` oder `1,5 l` werden erkannt und passende Einträge zusammengeführt.
 - **Fotos importieren:** Screenshots werden mit Gemini `2.5 Flash` ausgewertet; UI-Elemente und abgehakte Einträge werden ignoriert.
-- **Asynchrone Verarbeitung:** Der Telegram-Webhook antwortet sofort mit `204`; Import und Bestätigung laufen über die Laravel-Queue.
+- **Flexible Verarbeitung:** Standardmäßig antwortet der Telegram-Webhook sofort mit `204`; Import und Bestätigung laufen über die Laravel-Queue. Per `.env` lässt sich der Import für diesen Webhook synchron ausführen.
 - **Geschützte Integrationen:** Telegram-Tokens und Bring!-Passwörter werden verschlüsselt gespeichert. Jeder Bot hat einen eigenen Telegram-Webhook-Secret-Token.
 
 ## Ablauf
@@ -21,7 +21,7 @@
 ```mermaid
 flowchart LR
     A[Telegram-Nachricht oder Foto] --> B[Persönlicher Webhook]
-    B --> C[Queue-Job]
+    B --> C[Queue-Job oder synchron]
     C --> D[Parser oder Gemini OCR]
     D --> E[Bring!-Batch-Request]
     E --> F[Bestätigung in Telegram]
@@ -32,7 +32,7 @@ flowchart LR
 - PHP 8.3 oder neuer
 - Composer 2
 - Node.js 22 und npm
-- Eine Datenbank und ein laufender Laravel-Queue-Worker
+- Eine Datenbank und (bei asynchroner Verarbeitung) ein laufender Laravel-Queue-Worker
 - Ein SMTP-Mailkonto für Anmeldecodes
 - Ein Bring!-Konto
 - Optional: ein Telegram-Bot und ein Google Gemini API-Key für Fotoimporte
@@ -57,11 +57,14 @@ MAIL_USERNAME=dein-mail-benutzer
 MAIL_PASSWORD=dein-mail-passwort
 MAIL_FROM_ADDRESS=anmeldung@deine-domain.example
 QUEUE_CONNECTION=database
+TELEGRAM_BRING_IMPORT_SYNC=false
 CACHE_STORE=database
 GEMINI_API_KEY=
 ```
 
-`GEMINI_API_KEY` ist nur für Fotoimporte nötig. Sorge dafür, dass deine Domain öffentlich per HTTPS erreichbar ist, damit Telegram den Webhook aufrufen kann. Starte lokal die Anwendung und den Queue-Worker:
+Setze `TELEGRAM_BRING_IMPORT_SYNC=true`, damit dieser Telegram-Import ohne Queue-Worker direkt im Webhook-Request ausgeführt wird. Andere Jobs bleiben von dieser Einstellung unberührt. Beachte, dass insbesondere Fotoimporte länger dauern können und der Webhook-Request dadurch eventuell in ein Timeout läuft.
+
+`GEMINI_API_KEY` ist nur für Fotoimporte nötig. Sorge dafür, dass deine Domain öffentlich per HTTPS erreichbar ist, damit Telegram den Webhook aufrufen kann. Im Standardbetrieb startest du lokal die Anwendung und den Queue-Worker:
 
 ```bash
 php artisan serve

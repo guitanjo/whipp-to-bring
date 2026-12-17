@@ -35,6 +35,10 @@ return [
         ],
     ],
 
+    'telegram_bring' => [
+        'import_sync' => env('TELEGRAM_BRING_IMPORT_SYNC', false),
+    ],
+
     'gemini' => [
         'api_key' => env('GEMINI_API_KEY'),
     ],

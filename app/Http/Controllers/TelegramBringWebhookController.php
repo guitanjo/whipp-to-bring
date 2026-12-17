@@ -15,7 +15,11 @@ class TelegramBringWebhookController extends Controller
         $message = $request->input('message') ?? $request->input('edited_message');
 
         if ($bot !== null && is_array($message)) {
-            ImportWhippToBringJob::dispatch($message, $bot->id);
+            if (config('services.telegram_bring.import_sync', false)) {
+                ImportWhippToBringJob::dispatchSync($message, $bot->id);
+            } else {
+                ImportWhippToBringJob::dispatch($message, $bot->id);
+            }
         }
 
         return response()->noContent();

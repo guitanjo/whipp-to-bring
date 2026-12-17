@@ -46,6 +46,37 @@ test('dispatches a message to the job for the matching Telegram bot', function (
         && $job->telegramBotId === $bot->id);
 });
 
+test('processes a Telegram webhook synchronously when configured', function () {
+    Http::preventStrayRequests();
+    Http::fake([
+        'api.telegram.org/bot123456:bot-token/sendMessage' => Http::response(['ok' => true]),
+    ]);
+    config([
+        'queue.default' => 'database',
+        'services.telegram_bring.import_sync' => true,
+    ]);
+    $user = User::factory()->create();
+    $bot = TelegramBot::factory()->for($user)->create([
+        'token' => '123456:bot-token',
+        'webhook_secret' => 'allowed-secret',
+        'link_code_hash' => hash('sha256', 'F6KLNSKJ'),
+        'link_expires_at' => now()->addMinutes(10),
+    ]);
+
+    $response = $this->postJson(route('webhooks.telegram.bring', ['bot_id' => $bot->id]), [
+        'message' => [
+            'chat' => ['id' => 12345],
+            'text' => '/start @bring_guitan_bot F6KLNSKJ',
+        ],
+    ], [
+        'X-Telegram-Bot-Api-Secret-Token' => 'allowed-secret',
+    ]);
+
+    $response->assertNoContent();
+    expect($bot->fresh()->chat_id)->toBe('12345')
+        ->and($bot->fresh()->link_code_hash)->toBeNull();
+});
+
 test('links a Telegram chat when the start command has a spaced bot mention', function () {
     Http::preventStrayRequests();
     Http::fake([
