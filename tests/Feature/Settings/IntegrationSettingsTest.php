@@ -275,7 +275,7 @@ test('hides first-time setup guide after all integrations are connected', functi
 test('shows only the signed-in user import logs with escaped Telegram content', function () {
     $user = User::factory()->create();
     $otherUser = User::factory()->create();
-    $user->telegramBringImportLogs()->create([
+    $importLog = $user->telegramBringImportLogs()->create([
         'status' => 'failed',
         'telegram_message' => ['text' => '<script>alert("tracking")</script>'],
         'parsed_items' => [['item' => 'Milch', 'spec' => '2x']],
@@ -287,6 +287,9 @@ test('shows only the signed-in user import logs with escaped Telegram content', 
         'bring_responses' => [['status' => 422, 'body' => ['error' => 'list unavailable']]],
         'error' => 'Bring! API returned 422.',
     ]);
+    DB::table('telegram_bring_import_logs')
+        ->where('id', $importLog->id)
+        ->update(['created_at' => '2026-12-17 13:11:20']);
     $otherUser->telegramBringImportLogs()->create([
         'status' => 'succeeded',
         'telegram_message' => ['text' => 'FremdeListe'],
@@ -297,6 +300,7 @@ test('shows only the signed-in user import logs with escaped Telegram content', 
         ->assertSee('Import-Protokoll')
         ->assertSee('Bring!-Antworten')
         ->assertSee('422')
+        ->assertSee('17.12.2026 14:11:20')
         ->assertDontSee('FremdeListe');
 
     expect($component->html())

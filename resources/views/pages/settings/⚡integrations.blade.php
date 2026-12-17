@@ -266,7 +266,7 @@ new #[Title('Integrationen')] class extends Component {
             ->limit(20)
             ->get()
             ->map(static fn (TelegramBringImportLog $log): array => [
-                'created_at' => $log->created_at?->format('d.m.Y H:i:s') ?? '',
+                'created_at' => $log->created_at?->copy()->timezone('Europe/Berlin')->format('d.m.Y H:i:s') ?? '',
                 'status' => $log->status,
                 'telegram_message' => $log->telegram_message,
                 'parsed_items' => $log->parsed_items,

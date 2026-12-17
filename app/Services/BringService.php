@@ -113,7 +113,7 @@ class BringService
         ], $items);
 
         $authData = $this->authenticate($account);
-        $url = self::BASE_URL.'/bringlists/'.rawurlencode($authData['list_uuid']);
+        $url = self::BASE_URL.'/bringlists/'.rawurlencode($authData['list_uuid']).'/items';
 
         $importLog?->forceFill([
             'bring_request' => [
@@ -163,7 +163,7 @@ class BringService
                 'X-BRING-USER-UUID' => $authData['user_uuid'],
                 'X-BRING-PUBLIC-USER-UUID' => $authData['public_uuid'],
             ])
-            ->put(self::BASE_URL.'/bringlists/'.rawurlencode($authData['list_uuid']), [
+            ->put(self::BASE_URL.'/bringlists/'.rawurlencode($authData['list_uuid']).'/items', [
                 'changes' => $items,
                 'sender' => '',
             ]);

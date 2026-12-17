@@ -221,7 +221,7 @@ test('imports parsed text items and replies to the Telegram chat', function () {
     );
 
     Http::assertSent(function (Request $request): bool {
-        if ($request->method() !== 'PUT' || ! str_ends_with($request->url(), '/bringlists/selected-list-uuid')) {
+        if ($request->method() !== 'PUT' || ! str_ends_with($request->url(), '/bringlists/selected-list-uuid/items')) {
             return false;
         }
 
@@ -260,7 +260,7 @@ test('imports parsed text items and replies to the Telegram chat', function () {
             ['item' => 'Hackfleisch', 'spec' => '500g'],
             ['item' => 'Milch', 'spec' => '2x'],
         ])
-        ->and($importLog->bring_request['url'])->toBe('https://api.getbring.com/rest/v2/bringlists/selected-list-uuid')
+        ->and($importLog->bring_request['url'])->toBe('https://api.getbring.com/rest/v2/bringlists/selected-list-uuid/items')
         ->and($importLog->bring_request['payload']['changes'][0]['itemId'])->toBe('Hackfleisch')
         ->and($importLog->bring_responses[0]['status'])->toBe(200);
 });
