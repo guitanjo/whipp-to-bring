@@ -64,6 +64,10 @@ jobs:
           fi
 
           git checkout main
+          if ! git diff --quiet HEAD -- .env.example; then
+            printf 'Discarding local changes to tracked template .env.example before deployment.\n' >&2
+            git restore --source=HEAD --staged --worktree -- .env.example
+          fi
           git merge --ff-only "$DEPLOY_SHA"
           composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
           npm ci
