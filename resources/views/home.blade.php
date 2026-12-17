@@ -8,11 +8,7 @@
 
         <title>Telegram to Bring! – Einkaufslisten von Telegram zu Bring!</title>
 
-        <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
-        <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
-        <link rel="icon" href="{{ asset('favicon-32x32.png') }}" type="image/png" sizes="32x32">
-        <link rel="icon" href="{{ asset('favicon-16x16.png') }}" type="image/png" sizes="16x16">
-        <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}" sizes="180x180">
+        @include('partials.favicons')
 
         @fonts
         @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -24,9 +20,7 @@
 
             <header class="mx-auto flex max-w-7xl items-center justify-between gap-6 px-5 py-5 sm:px-8 lg:px-10">
                 <a href="{{ route('home') }}" class="flex shrink-0 items-center gap-3" aria-label="Telegram to Bring! Startseite">
-                    <span class="flex size-12 items-center justify-center rounded-2xl bg-sky-600 text-white shadow-sm ring-1 ring-slate-200/70">
-                        <x-app-logo-icon class="size-8" />
-                    </span>
+                    <x-app-logo-icon class="size-12" />
                     <span class="text-lg font-bold tracking-tight">Telegram <span class="text-sky-600">to Bring!</span></span>
                 </a>
 
@@ -140,9 +134,7 @@
                                 </div>
                             </div>
 
-                            <span aria-hidden="true" class="absolute left-1/2 top-1/2 z-10 flex size-32 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-[1.75rem] bg-sky-600 text-white shadow-2xl shadow-sky-950/20 ring-4 ring-white sm:size-40">
-                                <x-app-logo-icon class="size-20 sm:size-24" />
-                            </span>
+                            <x-app-logo-icon aria-hidden="true" class="absolute left-1/2 top-1/2 z-10 size-32 -translate-x-1/2 -translate-y-1/2 shadow-2xl shadow-sky-950/20 sm:size-40" />
                         </div>
                     </div>
                 </section>

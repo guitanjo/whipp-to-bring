@@ -10,9 +10,7 @@
 
             <header class="mx-auto flex w-full max-w-7xl items-center px-5 py-5 sm:px-8 lg:px-10">
                 <a href="{{ route('home') }}" class="flex items-center gap-3" aria-label="Telegram to Bring! Startseite" wire:navigate>
-                    <span class="flex size-12 items-center justify-center rounded-2xl bg-sky-600 text-white shadow-sm ring-1 ring-slate-200/70 dark:bg-sky-500 dark:text-slate-950">
-                        <x-app-logo-icon class="size-8" />
-                    </span>
+                    <x-app-logo-icon class="size-12" />
                     <span class="text-lg font-bold tracking-tight">Telegram <span class="text-sky-600 dark:text-sky-400">to Bring!</span></span>
                 </a>
             </header>
