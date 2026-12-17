@@ -154,3 +154,33 @@ test('deletes Telegram bot webhooks when the Artisan option is provided', functi
         ->and(Artisan::output())->toContain('Webhook was deleted');
     Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/deleteWebhook'));
 });
+
+test('guides users through first-time integration setup', function () {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    Livewire::test('pages::settings.integrations')
+        ->assertSee('Einrichtung Schritt für Schritt')
+        ->assertSee('@BotFather')
+        ->assertSee('/newbot')
+        ->assertSee('Chat verknüpfen');
+});
+
+test('hides first-time setup guide after all integrations are connected', function () {
+    $user = User::factory()->create();
+    $user->bringAccount()->create([
+        'email' => 'bring@example.com',
+        'password' => 'secret-bring-password',
+    ]);
+    $user->telegramBot()->create([
+        'telegram_bot_id' => '123456',
+        'bot_username' => 'whipp_test_bot',
+        'token' => '123456:bot-token',
+        'webhook_secret' => 'user-specific-secret',
+        'chat_id' => '67890',
+    ]);
+    $this->actingAs($user);
+
+    Livewire::test('pages::settings.integrations')
+        ->assertDontSee('Einrichtung Schritt für Schritt');
+});

@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-new #[Title('Integration settings')] class extends Component {
+new #[Title('Integrationen')] class extends Component {
     public string $bringEmail = '';
 
     public string $bringPassword = '';
@@ -71,7 +71,7 @@ new #[Title('Integration settings')] class extends Component {
         $this->bringAccountConfigured = true;
         $this->bringPassword = '';
 
-        Flux::toast(variant: 'success', text: __('Bring! account saved.'));
+        Flux::toast(variant: 'success', text: __('Bring!-Konto gespeichert.'));
     }
 
     public function connectTelegramBot(TelegramBotService $telegram): void
@@ -88,7 +88,7 @@ new #[Title('Integration settings')] class extends Component {
         try {
             $botInfo = $telegram->getBotInfo($validated['telegramBotToken']);
         } catch (\Throwable) {
-            $this->addError('telegramBotToken', __('Telegram could not verify this bot token.'));
+            $this->addError('telegramBotToken', __('Telegram konnte dieses Bot-Token nicht prüfen.'));
 
             return;
         }
@@ -96,7 +96,7 @@ new #[Title('Integration settings')] class extends Component {
         $registeredBot = TelegramBot::query()->where('telegram_bot_id', $botInfo['id'])->first();
 
         if ($registeredBot !== null && $registeredBot->user_id !== $user->id) {
-            $this->addError('telegramBotToken', __('This Telegram bot is already connected to another account.'));
+            $this->addError('telegramBotToken', __('Dieser Telegram-Bot ist bereits mit einem anderen Konto verbunden.'));
 
             return;
         }
@@ -116,7 +116,7 @@ new #[Title('Integration settings')] class extends Component {
         try {
             $telegram->registerWebhook($bot);
         } catch (\Throwable) {
-            $this->addError('telegramBotToken', __('The bot was saved, but Telegram could not register its webhook. Please try again.'));
+            $this->addError('telegramBotToken', __('Der Bot wurde gespeichert, aber Telegram konnte die Verbindung nicht einrichten. Bitte versuche es erneut.'));
 
             return;
         }
@@ -125,7 +125,7 @@ new #[Title('Integration settings')] class extends Component {
         $this->telegramBotUsername = $botInfo['username'] ?? '';
         $this->telegramChatLinked = $bot->chat_id !== null;
 
-        Flux::toast(variant: 'success', text: __('Telegram bot connected.'));
+        Flux::toast(variant: 'success', text: __('Telegram-Bot verbunden.'));
     }
 
     public function createTelegramLinkCode(): void
@@ -133,7 +133,7 @@ new #[Title('Integration settings')] class extends Component {
         $bot = Auth::user()?->telegramBot;
 
         if ($bot === null) {
-            $this->addError('telegramBotToken', __('Connect a Telegram bot before generating a link code.'));
+            $this->addError('telegramBotToken', __('Verbinde zuerst einen Telegram-Bot, bevor du einen Verknüpfungscode erstellst.'));
 
             return;
         }
@@ -158,7 +158,7 @@ new #[Title('Integration settings')] class extends Component {
         try {
             $telegram->deleteWebhook($bot);
         } catch (\Throwable) {
-            $this->addError('telegramBotToken', __('Telegram could not remove this bot webhook.'));
+            $this->addError('telegramBotToken', __('Telegram konnte die Verbindung des Bots nicht entfernen.'));
 
             return;
         }
@@ -168,61 +168,120 @@ new #[Title('Integration settings')] class extends Component {
         $this->telegramChatLinked = false;
         $this->telegramLinkCode = null;
 
-        Flux::toast(variant: 'success', text: __('Telegram bot disconnected.'));
+        Flux::toast(variant: 'success', text: __('Telegram-Bot getrennt.'));
     }
 }; ?>
 
 <section class="w-full">
     @include('partials.settings-heading')
 
-    <x-pages::settings.layout :heading="__('Integrations')" :subheading="__('Connect your personal Bring! account and Telegram bot')">
+    <x-pages::settings.layout :heading="__('Integrationen')" :subheading="__('Verbinde dein Bring!-Konto und deinen persönlichen Telegram-Bot.')">
         <div class="space-y-10">
-            <section class="space-y-4">
+            @if (! $bringAccountConfigured || $telegramBotUsername === '' || ! $telegramChatLinked)
+                <section aria-labelledby="integration-setup-heading" class="space-y-5 rounded-2xl border border-sky-200 bg-sky-50/80 p-5 dark:border-sky-900 dark:bg-sky-950/30">
+                    <div class="space-y-2">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-sky-700 dark:text-sky-300">{{ __('Ersteinrichtung') }}</p>
+                        <flux:heading id="integration-setup-heading" size="lg">{{ __('Einrichtung Schritt für Schritt') }}</flux:heading>
+                        <flux:text>{{ __('Du brauchst keine technischen Kenntnisse. Folge einfach diesen drei Schritten; deine Zugangsdaten bleiben geschützt.') }}</flux:text>
+                    </div>
+
+                    <ol class="space-y-5">
+                        <li class="flex items-start gap-3">
+                            <span @class([
+                                'flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold',
+                                'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300' => $bringAccountConfigured,
+                                'bg-sky-100 text-sky-700 dark:bg-sky-900/50 dark:text-sky-300' => ! $bringAccountConfigured,
+                            ])>{{ $bringAccountConfigured ? '✓' : '1' }}</span>
+                            <div class="min-w-0 space-y-1">
+                                <h3 class="font-semibold text-slate-900 dark:text-slate-100">{{ __('Bring!-Konto verbinden') }}</h3>
+                                <p class="text-sm leading-6 text-slate-600 dark:text-zinc-300">{{ __('Nutze dieselbe E-Mail-Adresse und dasselbe Passwort, mit denen du dich bei Bring! anmeldest. Die Listen-ID ist optional und kann leer bleiben.') }}</p>
+                                <a href="#bring-account" class="inline-flex text-sm font-semibold text-sky-700 underline decoration-sky-300 underline-offset-4 hover:text-sky-900 dark:text-sky-300 dark:hover:text-sky-200">{{ __('Zu den Bring!-Feldern') }}</a>
+                            </div>
+                        </li>
+
+                        <li class="flex items-start gap-3">
+                            <span @class([
+                                'flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold',
+                                'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300' => $telegramBotUsername !== '',
+                                'bg-sky-100 text-sky-700 dark:bg-sky-900/50 dark:text-sky-300' => $telegramBotUsername === '',
+                            ])>{{ $telegramBotUsername !== '' ? '✓' : '2' }}</span>
+                            <div class="min-w-0 space-y-1">
+                                <h3 class="font-semibold text-slate-900 dark:text-slate-100">{{ __('Telegram-Bot erstellen') }}</h3>
+                                <p class="text-sm leading-6 text-slate-600 dark:text-zinc-300">{{ __('Öffne in Telegram') }} <code class="rounded bg-white px-1.5 py-0.5 text-slate-800 dark:bg-zinc-800 dark:text-zinc-100">{{ '@BotFather' }}</code>{{ __(', sende') }} <code class="rounded bg-white px-1.5 py-0.5 text-slate-800 dark:bg-zinc-800 dark:text-zinc-100">/newbot</code>{{ __(', gib deinem Bot einen Namen und einen Benutzernamen, der auf „bot“ endet. Kopiere das Token und trage es hier ein. Teile das Token mit niemandem.') }}</p>
+                                <div class="flex flex-wrap gap-3 pt-1">
+                                    <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" class="inline-flex text-sm font-semibold text-sky-700 underline decoration-sky-300 underline-offset-4 hover:text-sky-900 dark:text-sky-300 dark:hover:text-sky-200">{{ __('BotFather in Telegram öffnen') }}</a>
+                                    <a href="#telegram-bot" class="inline-flex text-sm font-semibold text-sky-700 underline decoration-sky-300 underline-offset-4 hover:text-sky-900 dark:text-sky-300 dark:hover:text-sky-200">{{ __('Zum Token-Feld') }}</a>
+                                </div>
+                            </div>
+                        </li>
+
+                        <li class="flex items-start gap-3">
+                            <span @class([
+                                'flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold',
+                                'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300' => $telegramChatLinked,
+                                'bg-sky-100 text-sky-700 dark:bg-sky-900/50 dark:text-sky-300' => ! $telegramChatLinked,
+                            ])>{{ $telegramChatLinked ? '✓' : '3' }}</span>
+                            <div class="min-w-0 space-y-1">
+                                <h3 class="font-semibold text-slate-900 dark:text-slate-100">{{ __('Chat verknüpfen') }}</h3>
+                                @if ($telegramBotUsername !== '')
+                                    <p class="text-sm leading-6 text-slate-600 dark:text-zinc-300">{{ __('Erstelle unten einen Verknüpfungscode. Öffne danach deinen Bot und sende innerhalb von 10 Minuten den angezeigten Befehl. So wird nur dein eigener Chat verbunden.') }}</p>
+                                    <a href="#telegram-linking" class="inline-flex text-sm font-semibold text-sky-700 underline decoration-sky-300 underline-offset-4 hover:text-sky-900 dark:text-sky-300 dark:hover:text-sky-200">{{ __('Zum Verknüpfungscode') }}</a>
+                                @else
+                                    <p class="text-sm leading-6 text-slate-600 dark:text-zinc-300">{{ __('Sobald dein Bot verbunden ist, kannst du einen persönlichen Code erzeugen und damit deinen Telegram-Chat verknüpfen.') }}</p>
+                                @endif
+                            </div>
+                        </li>
+                    </ol>
+                </section>
+            @endif
+
+            <section id="bring-account" class="scroll-mt-6 space-y-4">
                 <div>
-                    <flux:heading size="lg">{{ __('Bring! account') }}</flux:heading>
-                    <flux:text>{{ __('Your Bring! credentials are encrypted and used only for your shopping list.') }}</flux:text>
+                    <flux:heading size="lg">{{ __('Bring!-Konto') }}</flux:heading>
+                    <flux:text>{{ __('Deine Bring!-Zugangsdaten werden verschlüsselt gespeichert und nur für deine Einkaufsliste verwendet.') }}</flux:text>
                 </div>
 
                 @if ($bringAccountConfigured)
-                    <flux:text>{{ __('Connected Bring! email: :email', ['email' => $bringEmail]) }}</flux:text>
+                    <flux:text>{{ __('Verbundenes Bring!-Konto: :email', ['email' => $bringEmail]) }}</flux:text>
                 @endif
 
                 <form wire:submit="saveBringAccount" class="space-y-4">
-                    <flux:input wire:model="bringEmail" :label="__('Bring! email')" type="email" required autocomplete="email" />
-                    <flux:input wire:model="bringPassword" :label="__('Bring! password')" type="password" required autocomplete="new-password" />
-                    <flux:input wire:model="bringListUuid" :label="__('List UUID (optional)')" type="text" />
+                    <flux:input wire:model="bringEmail" :label="__('E-Mail-Adresse deines Bring!-Kontos')" type="email" required autocomplete="email" />
+                    <flux:input wire:model="bringPassword" :label="__('Passwort deines Bring!-Kontos')" type="password" required autocomplete="new-password" />
+                    <flux:input wire:model="bringListUuid" :label="__('Listen-ID (optional)')" type="text" />
 
-                    <flux:button variant="primary" type="submit">{{ __('Save Bring! account') }}</flux:button>
+                    <flux:button variant="primary" type="submit">{{ __('Bring!-Konto speichern') }}</flux:button>
                 </form>
             </section>
 
             <flux:separator />
 
-            <section class="space-y-4">
+            <section id="telegram-bot" class="scroll-mt-6 space-y-4">
                 <div>
-                    <flux:heading size="lg">{{ __('Telegram bot') }}</flux:heading>
-                    <flux:text>{{ __('Connect a bot token from BotFather. The token is encrypted and a private webhook is registered automatically.') }}</flux:text>
+                    <flux:heading size="lg">{{ __('Telegram-Bot') }}</flux:heading>
+                    <flux:text>{{ __('Verbinde hier den Bot, den du mit BotFather erstellt hast. Das Token wird verschlüsselt gespeichert und die Verbindung automatisch eingerichtet.') }}</flux:text>
                 </div>
 
                 @if ($telegramBotUsername !== '')
-                    <flux:text>{{ __('Connected bot: @:username', ['username' => $telegramBotUsername]) }}</flux:text>
-                    <flux:text>{{ $telegramChatLinked ? __('Telegram chat linked.') : __('Telegram chat not linked yet.') }}</flux:text>
+                    <flux:text>{{ __('Verbunden: @:username', ['username' => $telegramBotUsername]) }}</flux:text>
+                    <flux:text>{{ $telegramChatLinked ? __('Dein Telegram-Chat ist verknüpft.') : __('Dein Telegram-Chat ist noch nicht verknüpft.') }}</flux:text>
 
-                    <div class="flex flex-wrap gap-3">
-                        <flux:button wire:click="createTelegramLinkCode">{{ __('Generate chat link code') }}</flux:button>
-                        <flux:button variant="danger" wire:click="disconnectTelegramBot">{{ __('Disconnect bot') }}</flux:button>
+                    <div id="telegram-linking" class="flex scroll-mt-6 flex-wrap gap-3">
+                        <flux:button wire:click="createTelegramLinkCode">{{ __('Verknüpfungscode erstellen') }}</flux:button>
+                        <flux:button variant="danger" wire:click="disconnectTelegramBot">{{ __('Bot trennen') }}</flux:button>
                     </div>
 
                     @if ($telegramLinkCode !== null)
                         <div class="rounded-lg border border-zinc-200 p-4 dark:border-zinc-700">
-                            <flux:text>{{ __('Send this command to your bot within 10 minutes:') }}</flux:text>
+                            <flux:text>{{ __('Öffne deinen Bot und sende innerhalb von 10 Minuten diesen Befehl:') }}</flux:text>
                             <flux:heading class="mt-2">/start {{ $telegramLinkCode }}</flux:heading>
+                            <a href="https://t.me/{{ $telegramBotUsername }}" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex text-sm font-semibold text-sky-700 underline decoration-sky-300 underline-offset-4 hover:text-sky-900 dark:text-sky-300 dark:hover:text-sky-200">{{ __('Deinen Bot in Telegram öffnen') }}</a>
                         </div>
                     @endif
                 @else
                     <form wire:submit="connectTelegramBot" class="space-y-4">
-                        <flux:input wire:model="telegramBotToken" :label="__('Telegram bot token')" type="password" required autocomplete="off" />
-                        <flux:button variant="primary" type="submit">{{ __('Connect Telegram bot') }}</flux:button>
+                        <flux:input wire:model="telegramBotToken" :label="__('Telegram-Bot-Token')" type="password" required autocomplete="off" />
+                        <flux:button variant="primary" type="submit">{{ __('Telegram-Bot verbinden') }}</flux:button>
                     </form>
                 @endif
             </section>
