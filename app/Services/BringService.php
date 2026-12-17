@@ -113,7 +113,10 @@ class BringService
             'bring_request' => [
                 'method' => 'PUT',
                 'url' => $url,
-                'payload' => ['changes' => $mappedItems],
+                'payload' => [
+                    'changes' => $mappedItems,
+                    'sender' => '',
+                ],
             ],
             'bring_responses' => [],
         ])->save();
@@ -143,17 +146,19 @@ class BringService
     private function sendBatch(array $authData, array $items): Response
     {
         return Http::withToken($authData['access_token'])
+            ->asJson()
             ->connectTimeout(3)
             ->timeout(15)
             ->withHeaders([
                 'X-BRING-API-KEY' => self::API_KEY,
-                'X-BRING-CLIENT' => 'webApp',
-                'X-BRING-CLIENT-SOURCE' => 'webApp',
+                'X-BRING-CLIENT' => 'android',
+                'X-BRING-APPLICATION' => 'bring',
                 'X-BRING-COUNTRY' => 'DE',
                 'X-BRING-USER-UUID' => $authData['user_uuid'],
             ])
             ->put(self::BASE_URL.'/bringlists/'.rawurlencode($authData['list_uuid']), [
                 'changes' => $items,
+                'sender' => '',
             ]);
     }
 

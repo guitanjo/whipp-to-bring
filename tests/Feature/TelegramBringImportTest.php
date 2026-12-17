@@ -226,6 +226,10 @@ test('imports parsed text items and replies to the Telegram chat', function () {
         $changes = $request->data()['changes'] ?? [];
 
         return count($changes) === 2
+            && $request->hasHeader('Content-Type', 'application/json')
+            && $request->hasHeader('X-BRING-CLIENT', 'android')
+            && $request->hasHeader('X-BRING-APPLICATION', 'bring')
+            && $request->data()['sender'] === ''
             && $request->hasHeader('X-BRING-USER-UUID', 'bring-user-uuid')
             && $changes[0]['itemId'] === 'Hackfleisch'
             && $changes[0]['spec'] === '500g'
