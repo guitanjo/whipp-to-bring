@@ -37,6 +37,7 @@ class TelegramBotService
         return $this->requestBotApi($bot, 'setWebhook', [
             'url' => route('webhooks.telegram.bring', ['bot_id' => $bot->id]),
             'secret_token' => $bot->webhook_secret,
+            'allowed_updates' => ['message', 'edited_message'],
         ]);
     }
 

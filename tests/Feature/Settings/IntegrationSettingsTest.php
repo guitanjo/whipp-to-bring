@@ -143,7 +143,8 @@ test('connects a Telegram bot and registers its secret-protected webhook', funct
 
     Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/setWebhook')
         && $request->data()['url'] === route('webhooks.telegram.bring', ['bot_id' => $bot->id])
-        && $request->data()['secret_token'] === $bot->webhook_secret);
+        && $request->data()['secret_token'] === $bot->webhook_secret
+        && $request->data()['allowed_updates'] === ['message', 'edited_message']);
 });
 
 test('dispatches only webhooks with the bot-specific secret token', function () {
